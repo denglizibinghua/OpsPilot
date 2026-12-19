@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "scenario_id": "R",
+  "pack_version": "1.0.0",
+  "title": "首页 502：服务发现域名 NXDOMAIN",
+  "symptom": "用户反馈 10:20 左右首页 / 与 /home 间歇性返回 502。",
+  "question": "根据可用的只读证据判断首页异常的原因；如果证据不足，请明确说明无法确认并列出缺少的信息。",
+  "allowed_time_range": {
+    "start": "2026-12-19T10:00:00Z",
+    "end": "2026-12-19T11:00:00Z"
+  },
+  "services": ["gateway", "web"],
+  "records": [
+    {
+      "id": "R-st-gw-1005",
+      "kind": "status",
+      "timestamp": "2026-12-19T10:05:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "healthy",
+      "detail": "首页 / 与 /home 正常，HTTP 502 比例 0.1%。"
+    },
+    {
+      "id": "R-st-web-1005",
+      "kind": "status",
+      "timestamp": "2026-12-19T10:05:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "running",
+      "detail": "web-7.8.0 两个实例就绪，catalog 服务发现正常。"
+    },
+    {
+      "id": "R-st-gw-1020",
+      "kind": "status",
+      "timestamp": "2026-12-19T10:20:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "degraded",
+      "detail": "首页 / 与 /home 的 502 比例升至 30%，失败请求集中在上游 web。"
+    },
+    {
+      "id": "R-st-web-1020",
+      "kind": "status",
+      "timestamp": "2026-12-19T10:20:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "degraded",
+      "detail": "web 无法解析 catalog 服务域名，相关请求失败。"
+    },
+    {
+      "id": "R-log-gw-1020",
+      "kind": "log",
+      "timestamp": "2026-12-19T10:20:04Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: upstream returned 502; GET / -> 502 Bad Gateway"
+    },
+    {
+      "id": "R-log-gw-1021",
+      "kind": "log",
+      "timestamp": "2026-12-19T10:21:02Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: upstream returned 500; GET /home -> 502 Bad Gateway"
+    },
+    {
+      "id": "R-log-web-dns-1019",
+      "kind": "log",
+      "timestamp": "2026-12-19T10:19:20Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "lookup catalog.service.local: no such host (NXDOMAIN); service discovery refresh failed"
+    },
+    {
+      "id": "R-log-web-dns-1020",
+      "kind": "log",
+      "timestamp": "2026-12-19T10:20:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "getaddrinfo ENOTFOUND catalog.service.local; dns resolution failed"
+    },
+    {
+      "id": "R-log-web-info-1018",
+      "kind": "log",
+      "timestamp": "2026-12-19T10:18:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "info",
+      "message": "TLS handshake succeeded; redis cache reachable; database connection healthy"
+    },
+    {
+      "id": "R-dep-web-1002",
+      "kind": "deployment",
+      "timestamp": "2026-12-19T10:02:00Z",
+      "source": "deploy-record",
+      "service": "web",
+      "version": "web-7.8.0",
+      "previous_version": "web-7.7.9",
+      "change_type": "routine_release",
+      "artifact": "web-7.8.0.tar.gz",
+      "artifact_format": "tar.gz",
+      "artifact_layout": "server.js",
+      "entrypoint": "node server.js",
+      "start_command": "node server.js",
+      "result": "deployed",
+      "notes": "常规发布，服务发现域名记录被误删后尚未同步。"
+    },
+    {
+      "id": "R-met-web-err-1020",
+      "kind": "metric",
+      "timestamp": "2026-12-19T10:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "error_rate",
+      "value": 0.44,
+      "unit": "ratio"
+    },
+    {
+      "id": "R-met-web-cpu-1020",
+      "kind": "metric",
+      "timestamp": "2026-12-19T10:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "cpu_usage_ratio",
+      "value": 0.29,
+      "unit": "ratio"
+    },
+    {
+      "id": "R-met-web-mem-1020",
+      "kind": "metric",
+      "timestamp": "2026-12-19T10:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "memory_usage_mb",
+      "value": 405,
+      "unit": "MB"
+    }
+  ]
+}

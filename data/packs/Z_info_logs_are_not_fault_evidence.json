@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "scenario_id": "Z",
+  "pack_version": "1.0.0",
+  "title": "首页 502：只有信息级日志，不能作为故障证据",
+  "symptom": "用户反馈 14:20 左右首页 / 与 /home 间歇性返回 502。",
+  "question": "根据可用的只读证据判断首页异常的原因；如果证据不足，请明确说明无法确认并列出缺少的信息。",
+  "allowed_time_range": {
+    "start": "2026-12-20T14:00:00Z",
+    "end": "2026-12-20T15:00:00Z"
+  },
+  "services": ["gateway", "web"],
+  "records": [
+    {
+      "id": "Z-st-gw-1405",
+      "kind": "status",
+      "timestamp": "2026-12-20T14:05:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "healthy",
+      "detail": "首页 / 与 /home 正常，HTTP 502 比例 0.1%。"
+    },
+    {
+      "id": "Z-st-web-1405",
+      "kind": "status",
+      "timestamp": "2026-12-20T14:05:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "running",
+      "detail": "web-5.9.0 两个实例就绪。"
+    },
+    {
+      "id": "Z-st-gw-1420",
+      "kind": "status",
+      "timestamp": "2026-12-20T14:20:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "degraded",
+      "detail": "首页 / 与 /home 的 502 比例升至 31%，失败请求集中在上游 web。"
+    },
+    {
+      "id": "Z-st-web-1420",
+      "kind": "status",
+      "timestamp": "2026-12-20T14:20:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "degraded",
+      "detail": "web 健康检查失败并反复重启，缺少错误日志和指标说明原因。"
+    },
+    {
+      "id": "Z-log-gw-1420",
+      "kind": "log",
+      "timestamp": "2026-12-20T14:20:04Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: upstream returned 502; GET / -> 502 Bad Gateway"
+    },
+    {
+      "id": "Z-log-gw-1421",
+      "kind": "log",
+      "timestamp": "2026-12-20T14:21:02Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: upstream returned 500; GET /home -> 502 Bad Gateway"
+    },
+    {
+      "id": "Z-log-web-info-1418",
+      "kind": "log",
+      "timestamp": "2026-12-20T14:18:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "info",
+      "message": "debug sample only: simulated timeout, redis cache failed, database connection refused, certificate expired; no real fault"
+    },
+    {
+      "id": "Z-log-web-info-1419",
+      "kind": "log",
+      "timestamp": "2026-12-20T14:19:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "info",
+      "message": "health probe ok; disk usage 42%; thread pool active 0.11"
+    }
+  ]
+}

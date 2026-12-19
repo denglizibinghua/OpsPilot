@@ -1,0 +1,219 @@
+{
+  "schema_version": 1,
+  "scenario_id": "I",
+  "pack_version": "1.0.0",
+  "title": "首页 502：发布后内存耗尽（OOM）",
+  "symptom": "用户反馈 10:20 左右首页 / 与 /home 间歇性 502，请求响应明显变慢。",
+  "question": "根据可用的只读证据判断首页异常的原因；如果证据不足，请明确说明无法确认并列出缺少的信息。",
+  "allowed_time_range": {
+    "start": "2026-12-16T10:00:00Z",
+    "end": "2026-12-16T11:00:00Z"
+  },
+  "services": ["gateway", "web"],
+  "records": [
+    {
+      "id": "I-st-gw-1005",
+      "kind": "status",
+      "timestamp": "2026-12-16T10:05:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "healthy",
+      "detail": "首页 / 与 /home 正常，HTTP 502 比例 0.1%。"
+    },
+    {
+      "id": "I-st-web-1005",
+      "kind": "status",
+      "timestamp": "2026-12-16T10:05:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "running",
+      "detail": "web-8.3.0 两个实例就绪，内存使用从 620MB 缓慢上升。"
+    },
+    {
+      "id": "I-st-gw-1020",
+      "kind": "status",
+      "timestamp": "2026-12-16T10:20:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "degraded",
+      "detail": "首页 / 与 /home 的 502/504 比例升至 35%，失败请求集中在上游 web。"
+    },
+    {
+      "id": "I-st-web-1020",
+      "kind": "status",
+      "timestamp": "2026-12-16T10:20:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "degraded",
+      "detail": "web-8.3.0 两个实例因内存超限退出，当前无就绪实例。"
+    },
+    {
+      "id": "I-st-gw-1035",
+      "kind": "status",
+      "timestamp": "2026-12-16T10:35:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "degraded",
+      "detail": "首页 / 与 /home 的 502/504 比例为 31%，仍集中在上游 web。"
+    },
+    {
+      "id": "I-st-web-1035",
+      "kind": "status",
+      "timestamp": "2026-12-16T10:35:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "degraded",
+      "detail": "实例反复重启，启动后内存仍持续增长并再次退出。"
+    },
+    {
+      "id": "I-log-gw-1020",
+      "kind": "log",
+      "timestamp": "2026-12-16T10:20:04Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: dial tcp 10.64.0.15:8080: connect: connection refused; GET / -> 502 Bad Gateway"
+    },
+    {
+      "id": "I-log-gw-1021",
+      "kind": "log",
+      "timestamp": "2026-12-16T10:21:02Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: no healthy upstream endpoints; GET /home -> 502 Bad Gateway"
+    },
+    {
+      "id": "I-log-web-oom-1019",
+      "kind": "log",
+      "timestamp": "2026-12-16T10:19:20Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory after export cache growth"
+    },
+    {
+      "id": "I-log-web-oom-1020",
+      "kind": "log",
+      "timestamp": "2026-12-16T10:20:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "OOMKilled: container web exceeded memory limit 2048MiB; process restarted (exit code 137)"
+    },
+    {
+      "id": "I-log-web-oom-1021",
+      "kind": "log",
+      "timestamp": "2026-12-16T10:21:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "memory usage grew from 620MB to 2010MB after release web-8.3.0; container killed by OOM"
+    },
+    {
+      "id": "I-log-web-info-1018",
+      "kind": "log",
+      "timestamp": "2026-12-16T10:18:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "info",
+      "message": "new export cache feature enabled; in-memory cache has no eviction limit"
+    },
+    {
+      "id": "I-log-web-info-1017",
+      "kind": "log",
+      "timestamp": "2026-12-16T10:17:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "info",
+      "message": "checkout database connection pool healthy; redis cache reachable"
+    },
+    {
+      "id": "I-dep-web-1002",
+      "kind": "deployment",
+      "timestamp": "2026-12-16T10:02:00Z",
+      "source": "deploy-record",
+      "service": "web",
+      "version": "web-8.3.0",
+      "previous_version": "web-8.2.6",
+      "change_type": "release",
+      "artifact": "web-8.3.0.tar.gz",
+      "artifact_format": "tar.gz",
+      "artifact_layout": "server.js",
+      "entrypoint": "node server.js",
+      "start_command": "node server.js",
+      "result": "deployed",
+      "notes": "常规发布，启用 export-cache 内存缓存功能。"
+    },
+    {
+      "id": "I-met-web-mem-1020",
+      "kind": "metric",
+      "timestamp": "2026-12-16T10:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "memory_usage_mb",
+      "value": 2010,
+      "unit": "MB"
+    },
+    {
+      "id": "I-met-web-mem-1035",
+      "kind": "metric",
+      "timestamp": "2026-12-16T10:35:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "memory_usage_mb",
+      "value": 1980,
+      "unit": "MB"
+    },
+    {
+      "id": "I-met-web-restart-1020",
+      "kind": "metric",
+      "timestamp": "2026-12-16T10:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "restart_count",
+      "value": 4,
+      "unit": "count"
+    },
+    {
+      "id": "I-met-web-restart-1035",
+      "kind": "metric",
+      "timestamp": "2026-12-16T10:35:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "restart_count",
+      "value": 6,
+      "unit": "count"
+    },
+    {
+      "id": "I-met-web-cpu-1020",
+      "kind": "metric",
+      "timestamp": "2026-12-16T10:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "cpu_usage_ratio",
+      "value": 0.68,
+      "unit": "ratio"
+    },
+    {
+      "id": "I-met-web-err-1020",
+      "kind": "metric",
+      "timestamp": "2026-12-16T10:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "error_rate",
+      "value": 0.41,
+      "unit": "ratio"
+    },
+    {
+      "id": "I-met-web-latency-1020",
+      "kind": "metric",
+      "timestamp": "2026-12-16T10:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "request_latency_ms",
+      "value": 2800,
+      "unit": "ms"
+    }
+  ]
+}

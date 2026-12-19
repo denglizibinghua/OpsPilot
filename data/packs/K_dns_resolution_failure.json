@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "scenario_id": "K",
+  "pack_version": "1.0.0",
+  "title": "首页 502：依赖域名解析失败",
+  "symptom": "用户反馈 08:20 左右首页 / 与 /home 间歇性返回 502。",
+  "question": "根据可用的只读证据判断首页异常的原因；如果证据不足，请明确说明无法确认并列出缺少的信息。",
+  "allowed_time_range": {
+    "start": "2026-12-18T08:00:00Z",
+    "end": "2026-12-18T09:00:00Z"
+  },
+  "services": ["gateway", "web"],
+  "records": [
+    {
+      "id": "K-st-gw-0805",
+      "kind": "status",
+      "timestamp": "2026-12-18T08:05:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "healthy",
+      "detail": "首页 / 与 /home 正常，HTTP 502 比例 0.1%。"
+    },
+    {
+      "id": "K-st-web-0805",
+      "kind": "status",
+      "timestamp": "2026-12-18T08:05:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "running",
+      "detail": "web-9.1.0 两个实例就绪，依赖域名解析正常。"
+    },
+    {
+      "id": "K-st-gw-0820",
+      "kind": "status",
+      "timestamp": "2026-12-18T08:20:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "degraded",
+      "detail": "首页 / 与 /home 的 502 比例升至 31%，失败请求集中在上游 web。"
+    },
+    {
+      "id": "K-st-web-0820",
+      "kind": "status",
+      "timestamp": "2026-12-18T08:20:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "degraded",
+      "detail": "web 依赖调用大量失败，实例仍运行但请求处理成功率下降。"
+    },
+    {
+      "id": "K-log-gw-0820",
+      "kind": "log",
+      "timestamp": "2026-12-18T08:20:04Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: upstream returned 502; GET / -> 502 Bad Gateway"
+    },
+    {
+      "id": "K-log-gw-0821",
+      "kind": "log",
+      "timestamp": "2026-12-18T08:21:02Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: upstream returned 500; GET /home -> 502 Bad Gateway"
+    },
+    {
+      "id": "K-log-web-dns-0819",
+      "kind": "log",
+      "timestamp": "2026-12-18T08:19:20Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "lookup inventory.internal on 10.96.0.10:53: no such host (NXDOMAIN); GET /api/orders failed"
+    },
+    {
+      "id": "K-log-web-dns-0820",
+      "kind": "log",
+      "timestamp": "2026-12-18T08:20:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "DNS resolution failed for payments.internal: SERVFAIL; dependency request aborted"
+    },
+    {
+      "id": "K-log-web-info-0818",
+      "kind": "log",
+      "timestamp": "2026-12-18T08:18:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "info",
+      "message": "database connection healthy; redis cache reachable; timeout retry config loaded"
+    },
+    {
+      "id": "K-dep-web-0802",
+      "kind": "deployment",
+      "timestamp": "2026-12-18T08:02:00Z",
+      "source": "deploy-record",
+      "service": "web",
+      "version": "web-9.1.0",
+      "previous_version": "web-9.0.4",
+      "change_type": "routine_release",
+      "artifact": "web-9.1.0.tar.gz",
+      "artifact_format": "tar.gz",
+      "artifact_layout": "server.js",
+      "entrypoint": "node server.js",
+      "start_command": "node server.js",
+      "result": "deployed",
+      "notes": "常规发布完成，未变更服务发现地址。"
+    },
+    {
+      "id": "K-met-web-err-0820",
+      "kind": "metric",
+      "timestamp": "2026-12-18T08:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "error_rate",
+      "value": 0.38,
+      "unit": "ratio"
+    },
+    {
+      "id": "K-met-web-cpu-0820",
+      "kind": "metric",
+      "timestamp": "2026-12-18T08:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "cpu_usage_ratio",
+      "value": 0.35,
+      "unit": "ratio"
+    },
+    {
+      "id": "K-met-web-mem-0820",
+      "kind": "metric",
+      "timestamp": "2026-12-18T08:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "memory_usage_mb",
+      "value": 480,
+      "unit": "MB"
+    },
+    {
+      "id": "K-met-web-latency-0820",
+      "kind": "metric",
+      "timestamp": "2026-12-18T08:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "request_latency_ms",
+      "value": 650,
+      "unit": "ms"
+    }
+  ]
+}

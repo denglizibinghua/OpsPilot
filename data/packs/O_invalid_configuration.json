@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "scenario_id": "O",
+  "pack_version": "1.0.0",
+  "title": "首页 502：运行配置校验失败",
+  "symptom": "用户反馈 16:20 左右首页 / 与 /home 间歇性返回 502。",
+  "question": "根据可用的只读证据判断首页异常的原因；如果证据不足，请明确说明无法确认并列出缺少的信息。",
+  "allowed_time_range": {
+    "start": "2026-12-18T16:00:00Z",
+    "end": "2026-12-18T17:00:00Z"
+  },
+  "services": ["gateway", "web"],
+  "records": [
+    {
+      "id": "O-st-gw-1605",
+      "kind": "status",
+      "timestamp": "2026-12-18T16:05:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "healthy",
+      "detail": "首页 / 与 /home 正常，HTTP 502 比例 0.1%。"
+    },
+    {
+      "id": "O-st-web-1605",
+      "kind": "status",
+      "timestamp": "2026-12-18T16:05:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "running",
+      "detail": "web-5.2.0 两个实例就绪，配置加载正常。"
+    },
+    {
+      "id": "O-st-gw-1620",
+      "kind": "status",
+      "timestamp": "2026-12-18T16:20:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "degraded",
+      "detail": "首页 / 与 /home 的 502 比例升至 33%，失败请求集中在上游 web。"
+    },
+    {
+      "id": "O-st-web-1620",
+      "kind": "status",
+      "timestamp": "2026-12-18T16:20:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "degraded",
+      "detail": "web 部分功能配置校验失败，请求处理持续报错。"
+    },
+    {
+      "id": "O-log-gw-1620",
+      "kind": "log",
+      "timestamp": "2026-12-18T16:20:04Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: upstream returned 500; GET / -> 502 Bad Gateway"
+    },
+    {
+      "id": "O-log-gw-1621",
+      "kind": "log",
+      "timestamp": "2026-12-18T16:21:02Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: upstream returned 500; GET /checkout -> 502 Bad Gateway"
+    },
+    {
+      "id": "O-log-web-config-1619",
+      "kind": "log",
+      "timestamp": "2026-12-18T16:19:20Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "config validation failed: PAYMENT_TIMEOUT_MS must be > 0 but was 0; request rejected"
+    },
+    {
+      "id": "O-log-web-config-1620",
+      "kind": "log",
+      "timestamp": "2026-12-18T16:20:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "invalid configuration for feature checkout-v2: unknown timeout range; startup validation failed"
+    },
+    {
+      "id": "O-log-web-info-1618",
+      "kind": "log",
+      "timestamp": "2026-12-18T16:18:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "info",
+      "message": "database connection healthy; redis cache reachable; dns resolution succeeded"
+    },
+    {
+      "id": "O-dep-web-1602",
+      "kind": "deployment",
+      "timestamp": "2026-12-18T16:02:00Z",
+      "source": "deploy-record",
+      "service": "web",
+      "version": "web-5.2.0",
+      "previous_version": "web-5.1.7",
+      "change_type": "config_change",
+      "artifact": "web-5.2.0.tar.gz",
+      "artifact_format": "tar.gz",
+      "artifact_layout": "server.js",
+      "entrypoint": "node server.js",
+      "start_command": "node server.js",
+      "result": "deployed",
+      "notes": "启用 checkout-v2 功能开关，并将 PAYMENT_TIMEOUT_MS 误设为 0。"
+    },
+    {
+      "id": "O-met-web-err-1620",
+      "kind": "metric",
+      "timestamp": "2026-12-18T16:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "error_rate",
+      "value": 0.58,
+      "unit": "ratio"
+    },
+    {
+      "id": "O-met-web-cpu-1620",
+      "kind": "metric",
+      "timestamp": "2026-12-18T16:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "cpu_usage_ratio",
+      "value": 0.2,
+      "unit": "ratio"
+    },
+    {
+      "id": "O-met-web-mem-1620",
+      "kind": "metric",
+      "timestamp": "2026-12-18T16:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "memory_usage_mb",
+      "value": 360,
+      "unit": "MB"
+    }
+  ]
+}

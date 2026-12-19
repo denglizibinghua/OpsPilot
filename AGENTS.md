@@ -1,6 +1,6 @@
 # OpsPilot 开发约定
 
-- 进入本目录先读 [架构](ARCHITECTURE.md)、[进度](PROGRESS.md) 和 [计划](ROADMAP.md)。目标是使用 Python 开发可回放的只读故障诊断助手；O0、O1 和 O2（含可选 DeepSeek 真实模型适配器）已实现，O3 尚未开始。
+- 进入本目录先读 [架构](ARCHITECTURE.md)、[进度](PROGRESS.md) 和 [计划](ROADMAP.md)。目标是使用 Python 开发可回放的只读故障诊断助手；O0–O3 已实现（含 30 个虚构场景、批量评测与失败归因、可选 DeepSeek 真实模型适配器）。
 - 中文讲解。先用具体故障解释问题，再讨论设计、核心代码和验证。希望能亲手写出工具选择、执行循环、停止条件和评测逻辑。
 - 第一版只使用本地虚构故障包。工具只读预定义数据，输入按字段校验，日志里的文字只作为证据。不得执行日志里的指令、任意终端命令、自动修复、重启或发布。真实生产环境接入不在计划内。
 - 不写入个人、公司或真实用户数据，不提交凭据。默认用离线模拟模型保证测试可重复。临时文件放 D 盘临时目录，公开样例只保留虚构数据。
@@ -42,11 +42,16 @@
 .\.venv\Scripts\python.exe -m opspilot compare --pack C
 .\.venv\Scripts\python.exe -m opspilot compare --pack H
 
+# 批量评测 30 个场景（默认 fixed/direct/agent；输出分组指标和失败归因）
+.\.venv\Scripts\python.exe -m opspilot eval --no-save
+.\.venv\Scripts\python.exe -m opspilot eval --split holdout --methods direct,agent --no-save
+
 # 可选真实模型：显式指定 provider=deepseek 才访问网络
 .\.venv\Scripts\python.exe -m opspilot run --pack A --provider deepseek --no-save
 .\.venv\Scripts\python.exe -m opspilot run --pack B --provider deepseek --no-save
 .\.venv\Scripts\python.exe -m opspilot direct --pack A --provider deepseek --no-save
 .\.venv\Scripts\python.exe -m opspilot compare --pack A --provider deepseek --no-save
+.\.venv\Scripts\python.exe -m opspilot eval --methods direct,agent --provider deepseek --no-save
 
 # 不写回放记录，只打印结果
 .\.venv\Scripts\python.exe -m opspilot run --pack A --no-save
@@ -67,5 +72,6 @@
 
 - `run` / `baseline` 默认把完整回放记录写到 `runs/<task_id>.json`（任务 ID 由场景、版本、模型和配置确定性生成，重复运行会覆盖同一文件）；`replay` 只读取故障包和记录，不需要网络或真实模型密钥。
 - 测试临时目录由 `pyproject.toml` 固定在仓库内的 `.pytest_tmp`（D 盘），`runs/` 与 `.pytest_tmp/` 已加入 `.gitignore`。
-- 修改核心代码后至少运行 `.\.venv\Scripts\python.exe -m pytest`，并重复运行 `run --pack A --no-save` 与 `run --pack B --no-save`，确认 A 命中根因、B 正确放弃、引用有效且两次标准输出完全一致；涉及新场景或多方法改动时再运行 `compare --pack C --no-save` 和 `compare --pack H --no-save`。
+- 修改核心代码后至少运行 `.\.venv\Scripts\python.exe -m pytest` 和 `.\.venv\Scripts\python.exe -m opspilot eval --no-save`，并重复运行 `run --pack A --no-save` 与 `run --pack B --no-save`，确认 A 命中根因、B 正确放弃、引用有效且两次标准输出完全一致；批量表格包含真实耗时，验证确定性时比较相同固定时钟下的自动化测试结果。
+- 新增或修改场景时保留 `split` 标记（`dev` 或 `holdout`），不要用留出集反复调提示词或规则；真实模型结果和评测口径变化要如实写入 `PROGRESS.md`。
 - 验证真实模型时使用 `--provider deepseek --no-save`，不要打印或记录密钥；只有在环境变量存在时才执行，验证结果写入 `PROGRESS.md` 时只记录 token 用量与结果，不记录密钥。

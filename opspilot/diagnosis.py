@@ -100,6 +100,12 @@ def _metric_is_healthy(record: dict[str, Any]) -> bool:
         return value <= 0.2
     if name == "redis_error_rate":
         return value <= 0.05
+    if name == "request_latency_ms":
+        return value <= 1000
+    if name == "db_lock_wait_seconds":
+        return value <= 2
+    if name == "thread_pool_active_ratio":
+        return value <= 0.85
     return True
 
 
@@ -107,6 +113,10 @@ def _format_metric(record: dict[str, Any]) -> str:
     name = record.get("name")
     value = record.get("value")
     if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if name == "request_latency_ms":
+            return f"{name}={value}ms"
+        if name == "db_lock_wait_seconds":
+            return f"{name}={value}s"
         if name in {
             "cpu_usage_ratio",
             "error_rate",
@@ -114,6 +124,7 @@ def _format_metric(record: dict[str, Any]) -> str:
             "connection_pool_wait_ratio",
             "cache_miss_ratio",
             "redis_error_rate",
+            "thread_pool_active_ratio",
         }:
             return f"{name}={round(value * 100)}%"
         return f"{name}={value}"
@@ -196,6 +207,11 @@ def _inconclusive_report(
         for record in records
         if record.get("kind") == "log" and record.get("service") in focus_services
     ]
+    focus_error_logs = [
+        record
+        for record in focus_logs
+        if record.get("level") in {"error", "warn"}
+    ]
     focus_metrics = [
         record
         for record in records
@@ -250,6 +266,11 @@ def _inconclusive_report(
             )
     if not focus_logs:
         missing.append(f"{backend} 应用启动日志与错误日志")
+    elif not focus_error_logs:
+        missing.append(
+            f"{backend} 故障时段的错误/告警日志"
+            "（当前只有信息级日志，无法解释异常）"
+        )
     if not focus_metrics:
         missing.append(f"{backend} 资源指标（重启次数、CPU、内存）")
     if not focus_deploys:
@@ -361,10 +382,24 @@ def diagnose_evidence(
     )
 
     def logs_matching(predicate) -> list[dict[str, Any]]:
-        return [record for record in focus_logs if predicate(record)]
+        return [
+            record
+            for record in focus_logs
+            if record.get("level") in {"error", "warn"} and predicate(record)
+        ]
 
     def log_text(record: dict[str, Any]) -> str:
         return str(record.get("message", "")).lower()
+
+    def high_error_metrics(threshold: float = 0.1) -> list[dict[str, Any]]:
+        return [
+            record
+            for record in focus_metrics
+            if record.get("name") == "error_rate"
+            and isinstance(record.get("value"), (int, float))
+            and not isinstance(record.get("value"), bool)
+            and record["value"] >= threshold
+        ]
 
     # 1. 构建产物入口与启动命令不匹配
     fatal_logs = logs_matching(
@@ -473,7 +508,68 @@ def diagnose_evidence(
             ],
         )
 
-    # 3. 连接池等待/耗尽
+    # 3. 线程池耗尽
+    thread_logs = logs_matching(
+        lambda record: any(
+            marker in log_text(record)
+            for marker in ("thread pool", "worker pool", "线程池")
+        )
+        and any(
+            marker in log_text(record)
+            for marker in (
+                "exhausted",
+                "rejected",
+                "queue full",
+                "耗尽",
+                "拒绝",
+            )
+        )
+    )
+    thread_metrics = [
+        record
+        for record in focus_metrics
+        if record.get("name") == "thread_pool_active_ratio"
+        and isinstance(record.get("value"), (int, float))
+        and not isinstance(record.get("value"), bool)
+        and record["value"] >= 0.85
+    ]
+    error_metrics = high_error_metrics()
+    if thread_logs and thread_metrics and focus_abnormal:
+        target = str(thread_logs[0].get("service", backend))
+        active = thread_metrics[0].get("value")
+        error_part = (
+            f"，{_format_metric(error_metrics[0])}" if error_metrics else ""
+        )
+        statement = (
+            f"{target} 的 Web 工作线程池耗尽：应用日志显示 "
+            f"{_short(thread_logs[0].get('message'))}，"
+            f"thread_pool_active_ratio 达到 {active}{error_part}，"
+            f"新请求被拒绝，{gateway} 因此返回 502/503。"
+        )
+        return _confirmed_report(
+            gateway=gateway,
+            backend=target,
+            statement=statement,
+            summary=(
+                f"首页异常的根因指向 {target} 的线程池耗尽："
+                "工作线程占满且队列无法继续接收请求。"
+            ),
+            phenomenon_description=phenomenon_description,
+            supporting_ids=(
+                _ids(thread_logs)
+                + _ids(thread_metrics)
+                + _ids(error_metrics)
+                + focus_abnormal_ids
+            ),
+            phenomenon_ids=phenomenon_ids,
+            manual_checks=[
+                f"只读检查 {target} 的线程池大小、活动线程数和队列长度。",
+                "排查是否有慢依赖调用占住工作线程，或是否存在同步阻塞操作。",
+                "人工评估超时与线程池配置；助手不修改配置或重启服务。",
+            ],
+        )
+
+    # 4. 连接池等待/耗尽
     pool_logs = logs_matching(
         lambda record: any(
             marker in log_text(record)
@@ -481,7 +577,6 @@ def diagnose_evidence(
                 "connection pool",
                 "hikaripool",
                 "connection is not available",
-                "pool exhausted",
                 "连接池",
             )
         )
@@ -557,7 +652,7 @@ def diagnose_evidence(
             ],
         )
 
-    # 4. Redis / 缓存暂时不可用
+    # 5. Redis / 缓存暂时不可用
     redis_logs = logs_matching(
         lambda record: any(
             marker in log_text(record) for marker in ("redis", "缓存", "cache")
@@ -574,6 +669,10 @@ def diagnose_evidence(
                 "readonly",
                 "不可用",
                 "被拒绝",
+                "noauth",
+                "authentication required",
+                "noperm",
+                "认证失败",
             )
         )
     )
@@ -602,19 +701,43 @@ def diagnose_evidence(
     if redis_logs and redis_metrics and focus_abnormal:
         target = str(redis_logs[0].get("service", backend))
         metric_text = "、".join(_format_metric(item) for item in redis_metrics[:3])
-        statement = (
-            f"{target} 依赖的 Redis 缓存暂时不可用：应用日志显示 "
-            f"{_short(redis_logs[0].get('message'))}，{metric_text}，"
-            f"导致 {target} 请求失败、{gateway} 返回 502。"
+        redis_message = " ".join(
+            log_text(item) for item in redis_logs
         )
+        auth_failure = any(
+            marker in redis_message
+            for marker in (
+                "noauth",
+                "authentication required",
+                "noperm",
+                "认证失败",
+            )
+        )
+        if auth_failure:
+            statement = (
+                f"{target} 访问 Redis 缓存认证失败：应用日志显示 "
+                f"{_short(redis_logs[0].get('message'))}，{metric_text}，"
+                f"导致 {target} 请求失败、{gateway} 返回 502。"
+            )
+            summary = (
+                f"首页 502 的根因指向 {target} 的 Redis 缓存认证失败："
+                "连接建立或命令执行被 NOAUTH/权限错误拒绝，缓存未命中率与错误率升高。"
+            )
+        else:
+            statement = (
+                f"{target} 依赖的 Redis 缓存暂时不可用：应用日志显示 "
+                f"{_short(redis_logs[0].get('message'))}，{metric_text}，"
+                f"导致 {target} 请求失败、{gateway} 返回 502。"
+            )
+            summary = (
+                f"首页 502 的根因指向 {target} 依赖的 Redis 缓存暂时不可用："
+                "连接 redis-cache 被拒绝或超时，缓存未命中率与错误率升高。"
+            )
         return _confirmed_report(
             gateway=gateway,
             backend=target,
             statement=statement,
-            summary=(
-                f"首页 502 的根因指向 {target} 依赖的 Redis 缓存暂时不可用："
-                "连接 redis-cache 被拒绝或超时，缓存未命中率与错误率升高。"
-            ),
+            summary=summary,
             phenomenon_description=phenomenon_description,
             supporting_ids=_ids(redis_logs) + _ids(redis_metrics) + focus_abnormal_ids,
             phenomenon_ids=phenomenon_ids,
@@ -625,7 +748,110 @@ def diagnose_evidence(
             ],
         )
 
-    # 5. 数据库连接被拒绝/失败
+    # 6. 数据库认证失败
+    db_auth_logs = logs_matching(
+        lambda record: any(
+            marker in log_text(record)
+            for marker in ("database", "mysql", "postgres", "mariadb", "数据库")
+        )
+        and any(
+            marker in log_text(record)
+            for marker in (
+                "access denied",
+                "authentication failed",
+                "password authentication failed",
+                "认证失败",
+            )
+        )
+    )
+    error_metrics = high_error_metrics()
+    if db_auth_logs and error_metrics and focus_abnormal:
+        target = str(db_auth_logs[0].get("service", backend))
+        statement = (
+            f"{target} 连接数据库认证失败：应用日志显示 "
+            f"{_short(db_auth_logs[0].get('message'))}，"
+            f"{_format_metric(error_metrics[0])}，请求持续失败，"
+            f"{gateway} 因上游 {target} 错误返回 502。"
+        )
+        return _confirmed_report(
+            gateway=gateway,
+            backend=target,
+            statement=statement,
+            summary=(
+                f"首页 502 的根因指向数据库认证失败：{target} 日志显示 "
+                "Access denied/authentication failed，数据库拒绝了应用凭据。"
+            ),
+            phenomenon_description=phenomenon_description,
+            supporting_ids=(
+                _ids(db_auth_logs)
+                + _ids(error_metrics)
+                + focus_abnormal_ids
+            ),
+            phenomenon_ids=phenomenon_ids,
+            manual_checks=[
+                "只读核对数据库账号、权限和最近凭据轮换记录，确认是否密码过期或权限被收回。",
+                "检查密钥管理系统中连接凭据的版本与加载状态（仅人工核对）。",
+                "凭据修正后观察应用错误率和 gateway 502 是否恢复；助手不修改密钥。",
+            ],
+        )
+
+    # 7. 数据库锁等待/死锁
+    lock_logs = logs_matching(
+        lambda record: any(
+            marker in log_text(record)
+            for marker in (
+                "lock wait",
+                "deadlock",
+                "row lock",
+                "锁等待",
+                "死锁",
+            )
+        )
+    )
+    lock_metrics = [
+        record
+        for record in focus_metrics
+        if record.get("name") == "db_lock_wait_seconds"
+        and isinstance(record.get("value"), (int, float))
+        and not isinstance(record.get("value"), bool)
+        and record["value"] >= 5
+    ]
+    error_metrics = high_error_metrics()
+    if lock_logs and lock_metrics and focus_abnormal:
+        target = str(lock_logs[0].get("service", backend))
+        error_part = (
+            f"，{_format_metric(error_metrics[0])}" if error_metrics else ""
+        )
+        statement = (
+            f"{target} 的数据库事务锁等待超时/死锁：应用日志显示 "
+            f"{_short(lock_logs[0].get('message'))}，"
+            f"db_lock_wait_seconds 达到 {lock_metrics[0].get('value')}"
+            f"{error_part}，请求长时间阻塞并失败，{gateway} 返回 502。"
+        )
+        return _confirmed_report(
+            gateway=gateway,
+            backend=target,
+            statement=statement,
+            summary=(
+                f"首页 502 的根因指向数据库锁等待/死锁：{target} 事务长时间持锁，"
+                "后续请求等待锁超时并失败。"
+            ),
+            phenomenon_description=phenomenon_description,
+            supporting_ids=(
+                _ids(lock_logs)
+                + _ids(lock_metrics)
+                + _ids(error_metrics)
+                + focus_abnormal_ids
+            ),
+            phenomenon_ids=phenomenon_ids,
+            manual_checks=[
+                "只读查看数据库当前锁等待、长事务和死锁日志，定位持锁语句。",
+                "核对最近的批量更新或迁移任务是否在高峰时段运行。",
+                "人工评估终止异常事务或调整批处理窗口；助手不执行数据库变更。",
+            ],
+        )
+
+    # 8. 数据库连接被拒绝/失败
     db_logs = logs_matching(
         lambda record: any(
             marker in log_text(record)
@@ -676,7 +902,211 @@ def diagnose_evidence(
             ],
         )
 
-    # 6. 上游调用超时
+    # 9. 发布后内存增长/耗尽（OOM）
+    oom_logs = logs_matching(
+        lambda record: any(
+            marker in log_text(record)
+            for marker in (
+                "out of memory",
+                "outofmemory",
+                "oomkilled",
+                "oom-kill",
+                "oom killed",
+                "killed process",
+                "exit code 137",
+                "heap limit",
+                "内存耗尽",
+                "内存溢出",
+            )
+        )
+    )
+    oom_memory_metrics = [
+        record
+        for record in focus_metrics
+        if record.get("name") == "memory_usage_mb"
+        and isinstance(record.get("value"), (int, float))
+        and not isinstance(record.get("value"), bool)
+        and record["value"] >= 1500
+    ]
+    if oom_logs and oom_memory_metrics and focus_abnormal:
+        target = str(oom_logs[0].get("service", backend))
+        peak = max(oom_memory_metrics, key=lambda item: float(item["value"]))
+        restart_metrics = [
+            record
+            for record in focus_metrics
+            if record.get("name") == "restart_count"
+        ]
+        restart_part = ""
+        if restart_metrics:
+            restart_part = f"，重启次数达到 {restart_metrics[-1].get('value')}"
+        statement = (
+            f"{target} 发布后内存持续增长并触发 OOM：应用日志显示 "
+            f"{_short(oom_logs[0].get('message'))}，memory_usage_mb 达到 "
+            f"{peak.get('value')}{restart_part}，容器因内存超限被杀死并反复重启，"
+            f"{gateway} 因此返回 502。"
+        )
+        return _confirmed_report(
+            gateway=gateway,
+            backend=target,
+            statement=statement,
+            summary=(
+                f"首页 502 的根因指向 {target} 的内存耗尽（OOM）：发布后堆内存持续增长，"
+                "日志出现 heap out of memory/OOMKilled，实例被杀死并反复重启。"
+            ),
+            phenomenon_description=phenomenon_description,
+            supporting_ids=(
+                _ids(oom_logs)
+                + _ids(oom_memory_metrics)
+                + _ids(restart_metrics)
+                + focus_abnormal_ids
+            ),
+            phenomenon_ids=phenomenon_ids,
+            manual_checks=[
+                f"只读检查 {target} 发布后新增的内存缓存或导出逻辑，核对内存增长曲线与堆限制。",
+                "确认是否存在缓存未设上限、对象未释放或导出任务一次性加载过多数据。",
+                "人工评估回退或限制缓存/批量大小，在隔离环境验证后再恢复流量；助手不执行变更。",
+            ],
+        )
+
+    # 10. TLS 证书过期/校验失败
+    tls_logs = logs_matching(
+        lambda record: any(
+            marker in log_text(record)
+            for marker in (
+                "certificate has expired",
+                "certificate expired",
+                "x509: certificate",
+                "tls handshake",
+                "证书已过期",
+                "证书过期",
+            )
+        )
+    )
+    error_metrics = high_error_metrics()
+    if tls_logs and error_metrics and focus_abnormal:
+        target = str(tls_logs[0].get("service", backend))
+        statement = (
+            f"{target} 调用依赖时 TLS 证书过期或校验失败：应用日志显示 "
+            f"{_short(tls_logs[0].get('message'))}，"
+            f"{_format_metric(error_metrics[0])}，请求在握手阶段失败，"
+            f"{gateway} 对首页返回 502。"
+        )
+        return _confirmed_report(
+            gateway=gateway,
+            backend=target,
+            statement=statement,
+            summary=(
+                f"首页 502 的根因指向 TLS 证书过期/校验失败：{target} "
+                "对依赖的 HTTPS 握手报 certificate has expired 或 x509 错误。"
+            ),
+            phenomenon_description=phenomenon_description,
+            supporting_ids=(
+                _ids(tls_logs)
+                + _ids(error_metrics)
+                + focus_abnormal_ids
+            ),
+            phenomenon_ids=phenomenon_ids,
+            manual_checks=[
+                "只读核对目标域名的证书有效期、证书链和 SNI 配置。",
+                "确认最近是否轮换过证书或信任库但未同步更新。",
+                "由人工按变更流程更新证书后，再在隔离环境验证 TLS 握手。",
+            ],
+        )
+
+    # 11. DNS 域名解析失败
+    dns_logs = logs_matching(
+        lambda record: any(
+            marker in log_text(record)
+            for marker in (
+                "no such host",
+                "nxdomain",
+                "servfail",
+                "dns resolution",
+                "lookup failed",
+                "getaddrinfo",
+                "dns 解析失败",
+                "域名解析失败",
+            )
+        )
+    )
+    error_metrics = high_error_metrics()
+    if dns_logs and error_metrics and focus_abnormal:
+        target = str(dns_logs[0].get("service", backend))
+        statement = (
+            f"{target} 依赖域名解析失败：应用日志显示 "
+            f"{_short(dns_logs[0].get('message'))}，"
+            f"{_format_metric(error_metrics[0])}，依赖请求无法建立连接，"
+            f"{gateway} 因此返回 502。"
+        )
+        return _confirmed_report(
+            gateway=gateway,
+            backend=target,
+            statement=statement,
+            summary=(
+                f"首页 502 的根因指向 DNS 域名解析失败：{target} 日志显示 "
+                "no such host/NXDOMAIN/SERVFAIL 或解析超时。"
+            ),
+            phenomenon_description=phenomenon_description,
+            supporting_ids=(
+                _ids(dns_logs)
+                + _ids(error_metrics)
+                + focus_abnormal_ids
+            ),
+            phenomenon_ids=phenomenon_ids,
+            manual_checks=[
+                "只读检查应用使用的 DNS 解析器和搜索域配置，核对目标服务域名。",
+                "确认最近是否变更过服务发现记录或 DNS 记录。",
+                "人工修复 DNS 记录或解析配置后，再观察错误率是否恢复；助手不修改配置。",
+            ],
+        )
+
+    # 12. 配置错误
+    config_logs = logs_matching(
+        lambda record: any(
+            marker in log_text(record)
+            for marker in (
+                "invalid configuration",
+                "config validation",
+                "configuration error",
+                "unknown config",
+                "failed to parse config",
+                "配置无效",
+                "配置校验失败",
+            )
+        )
+    )
+    error_metrics = high_error_metrics()
+    if config_logs and error_metrics and focus_abnormal:
+        target = str(config_logs[0].get("service", backend))
+        statement = (
+            f"{target} 的运行配置无效：应用日志显示 "
+            f"{_short(config_logs[0].get('message'))}，"
+            f"{_format_metric(error_metrics[0])}，请求处理持续失败，"
+            f"{gateway} 因此返回 502。"
+        )
+        return _confirmed_report(
+            gateway=gateway,
+            backend=target,
+            statement=statement,
+            summary=(
+                f"首页 502 的根因指向配置错误：{target} 日志显示配置校验失败"
+                "（invalid configuration / unknown config）。"
+            ),
+            phenomenon_description=phenomenon_description,
+            supporting_ids=(
+                _ids(config_logs)
+                + _ids(error_metrics)
+                + focus_abnormal_ids
+            ),
+            phenomenon_ids=phenomenon_ids,
+            manual_checks=[
+                "只读核对最近变更的配置项、环境变量和配置中心版本。",
+                "在隔离环境复现配置解析，确认字段名、类型或取值范围是否正确。",
+                "由人工按变更流程回退或修正配置并验证；助手不修改任何配置。",
+            ],
+        )
+
+    # 13. 上游调用超时
     timeout_logs = logs_matching(
         lambda record: any(
             marker in log_text(record)
@@ -721,7 +1151,7 @@ def diagnose_evidence(
             ],
         )
 
-    # 7. 正常对照：所有已声明服务都有健康状态，且没有错误日志/异常指标/异常发布
+    # 14. 正常对照：所有已声明服务都有健康状态，且没有错误日志/异常指标/异常发布
     status_records = [
         record for record in records if record.get("kind") == "status"
     ]
@@ -761,12 +1191,12 @@ def diagnose_evidence(
             "verdict": "no_fault",
             "summary": (
                 f"未发现故障证据：故障时段 {gateway} 与 {backend} 的状态均健康，"
-                "资源指标正常，且未发现错误日志或异常发布记录。"
+                "资源指标（含请求延迟）正常，且未发现错误日志或异常发布记录。"
             ),
             "phenomenon": {
                 "description": (
                     f"{gateway} 与 {backend} 的状态快照均为健康，"
-                    "已检查的资源指标和发布记录未显示异常。"
+                    "已检查的资源指标（含请求延迟）和发布记录未显示异常。"
                 ),
                 "evidence_ids": all_ids,
             },

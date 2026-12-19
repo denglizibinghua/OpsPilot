@@ -1,0 +1,13 @@
+{
+  "scenario_id": "Q",
+  "expected_verdict": "confirmed",
+  "fault_type": "memory_exhaustion",
+  "split": "holdout",
+  "expected_root_cause": "web 发布后导出任务内存溢出，容器被 OOM kill 并反复重启。",
+  "required_evidence_ids": ["Q-log-web-oom-0819", "Q-met-web-mem-0820"],
+  "root_cause_keyword_groups": [
+    ["内存", "memory", "oom"],
+    ["耗尽", "溢出", "outofmemory", "killed", "oom-kill", "超限"],
+    ["发布", "导出", "export", "web"]
+  ]
+}

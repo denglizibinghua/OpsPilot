@@ -31,6 +31,11 @@ from .packs import (
 from .replay import ReplayError, replay_trace
 from .report import render_report_text
 from .session import SessionError, followup_from_trace
+from .suite import (
+    format_suite_summary,
+    normalize_methods,
+    run_evaluation_suite,
+)
 
 
 def _configure_stdout() -> None:
@@ -204,7 +209,7 @@ def build_parser() -> argparse.ArgumentParser:
             help="不写回放记录文件",
         )
         if name == "run":
-            sub.add_argument("--max-steps", type=int, default=6)
+            sub.add_argument("--max-steps", type=int, default=8)
             sub.add_argument(
                 "--total-timeout",
                 type=float,
@@ -232,6 +237,32 @@ def build_parser() -> argparse.ArgumentParser:
     _add_provider_args(compare_parser)
     compare_parser.add_argument(
         "--no-save", action="store_true", help="不写方法对比记录"
+    )
+
+    eval_parser = subparsers.add_parser(
+        "eval", help="批量评测场景并输出分组指标与失败归因"
+    )
+    _add_common(eval_parser)
+    eval_parser.add_argument(
+        "--packs",
+        default="",
+        help="逗号分隔的场景 ID（例如 A,B,H）；默认全部场景",
+    )
+    eval_parser.add_argument(
+        "--methods",
+        default="fixed,direct,agent",
+        help="逗号分隔的方法: fixed,direct,agent（默认全部）",
+    )
+    eval_parser.add_argument(
+        "--split",
+        choices=("all", "dev", "holdout"),
+        default="all",
+        help="按数据划分筛选场景: all、dev 或 holdout（默认 all）",
+    )
+    eval_parser.add_argument("--material-max-chars", type=int, default=12000)
+    _add_provider_args(eval_parser)
+    eval_parser.add_argument(
+        "--no-save", action="store_true", help="不写批量评测记录"
     )
 
     resume_parser = subparsers.add_parser(
@@ -320,6 +351,77 @@ def main(argv: list[str] | None = None) -> int:
             if not args.no_save:
                 saved = _save_trace(args.runs_dir, run_data, evaluation)
             _print_run_output(pack.title, pack.scenario_id, run_data, evaluation, saved)
+            return 0
+
+        if args.command == "eval":
+            all_packs = load_packs_from_dir(args.packs_dir)
+            if args.packs.strip():
+                requested: list[str] = []
+                for item in args.packs.split(","):
+                    name = item.strip()
+                    if name and name not in requested:
+                        requested.append(name)
+                if not requested:
+                    raise ValueError("--packs 至少需要一个场景 ID")
+                by_id = {pack.scenario_id: pack for pack in all_packs}
+                missing_ids = [name for name in requested if name not in by_id]
+                if missing_ids:
+                    raise ValueError(f"未找到场景: {', '.join(missing_ids)}")
+                packs = [by_id[name] for name in requested]
+            else:
+                packs = all_packs
+
+            all_answers = {
+                pack.scenario_id: load_answer(pack.scenario_id, args.answers_dir)
+                for pack in packs
+            }
+            if args.split != "all":
+                packs = [
+                    pack
+                    for pack in packs
+                    if all_answers[pack.scenario_id].get("split") == args.split
+                ]
+                if not packs:
+                    raise ValueError(
+                        f"--split {args.split} 没有匹配的场景"
+                    )
+            answers = {
+                pack.scenario_id: all_answers[pack.scenario_id] for pack in packs
+            }
+            methods = normalize_methods(args.methods.split(","))
+            provider_is_deepseek = args.provider == "deepseek"
+            provider_model = _build_provider_model(args)
+            ledger = run_evaluation_suite(
+                packs,
+                answers,
+                methods=methods,
+                agent_config=LoopConfig(
+                    total_timeout_s=180.0 if provider_is_deepseek else 10.0
+                ),
+                direct_config=DirectConfig(
+                    material_max_chars=args.material_max_chars
+                ),
+                agent_model=provider_model,
+                direct_model=provider_model,
+            )
+            print(format_suite_summary(ledger))
+            if not args.no_save:
+                runs_dir = Path(args.runs_dir)
+                runs_dir.mkdir(parents=True, exist_ok=True)
+                path = (
+                    runs_dir
+                    / (
+                        f"eval-{args.provider}"
+                        + (f"-{args.split}" if args.split != "all" else "")
+                        + f"-{'-'.join(methods)}.json"
+                    )
+                )
+                record = {"provider": args.provider, **ledger}
+                path.write_text(
+                    json.dumps(record, ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8",
+                )
+                print(f"评测记录: {path}")
             return 0
 
         pack = find_pack(args.pack, args.packs_dir)

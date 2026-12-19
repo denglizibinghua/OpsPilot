@@ -30,6 +30,9 @@ ALLOWED_METRICS = {
     "db_pool_waiting",
     "cache_miss_ratio",
     "redis_error_rate",
+    "request_latency_ms",
+    "db_lock_wait_seconds",
+    "thread_pool_active_ratio",
 }
 MAX_LOG_LIMIT = 20
 

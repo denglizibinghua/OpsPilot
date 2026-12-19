@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "scenario_id": "N",
+  "pack_version": "1.0.0",
+  "title": "首页 502：工作线程池耗尽",
+  "symptom": "用户反馈 14:20 左右首页 / 与 /home 出现 502/503，请求排队明显。",
+  "question": "根据可用的只读证据判断首页异常的原因；如果证据不足，请明确说明无法确认并列出缺少的信息。",
+  "allowed_time_range": {
+    "start": "2026-12-18T14:00:00Z",
+    "end": "2026-12-18T15:00:00Z"
+  },
+  "services": ["gateway", "web"],
+  "records": [
+    {
+      "id": "N-st-gw-1405",
+      "kind": "status",
+      "timestamp": "2026-12-18T14:05:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "healthy",
+      "detail": "首页 / 与 /home 正常，HTTP 502 比例 0.1%。"
+    },
+    {
+      "id": "N-st-web-1405",
+      "kind": "status",
+      "timestamp": "2026-12-18T14:05:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "running",
+      "detail": "web-7.4.1 两个实例就绪，工作线程池使用率正常。"
+    },
+    {
+      "id": "N-st-gw-1420",
+      "kind": "status",
+      "timestamp": "2026-12-18T14:20:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "degraded",
+      "detail": "首页 / 与 /home 的 502/503 比例升至 37%，失败请求集中在上游 web。"
+    },
+    {
+      "id": "N-st-web-1420",
+      "kind": "status",
+      "timestamp": "2026-12-18T14:20:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "degraded",
+      "detail": "web 工作线程全部占用，新请求被拒绝，健康检查响应超时。"
+    },
+    {
+      "id": "N-log-gw-1420",
+      "kind": "log",
+      "timestamp": "2026-12-18T14:20:04Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: upstream returned 503; GET / -> 502 Bad Gateway"
+    },
+    {
+      "id": "N-log-gw-1421",
+      "kind": "log",
+      "timestamp": "2026-12-18T14:21:02Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: connect timeout; GET /home -> 502 Bad Gateway"
+    },
+    {
+      "id": "N-log-web-thread-1419",
+      "kind": "log",
+      "timestamp": "2026-12-18T14:19:20Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "worker thread pool exhausted: active=64 queue=256 rejected=128"
+    },
+    {
+      "id": "N-log-web-thread-1420",
+      "kind": "log",
+      "timestamp": "2026-12-18T14:20:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "RejectedExecutionException: Task rejected from worker pool; remaining requests failed"
+    },
+    {
+      "id": "N-log-web-info-1418",
+      "kind": "log",
+      "timestamp": "2026-12-18T14:18:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "info",
+      "message": "database connection pool wait_ratio=0.08; redis cache reachable; dns resolution succeeded"
+    },
+    {
+      "id": "N-dep-web-1402",
+      "kind": "deployment",
+      "timestamp": "2026-12-18T14:02:00Z",
+      "source": "deploy-record",
+      "service": "web",
+      "version": "web-7.4.1",
+      "previous_version": "web-7.4.0",
+      "change_type": "routine_release",
+      "artifact": "web-7.4.1.tar.gz",
+      "artifact_format": "tar.gz",
+      "artifact_layout": "server.js",
+      "entrypoint": "node server.js",
+      "start_command": "node server.js",
+      "result": "deployed",
+      "notes": "新增同步外部报表导出接口，未限制并发调用数。"
+    },
+    {
+      "id": "N-met-web-thread-1420",
+      "kind": "metric",
+      "timestamp": "2026-12-18T14:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "thread_pool_active_ratio",
+      "value": 0.98,
+      "unit": "ratio"
+    },
+    {
+      "id": "N-met-web-err-1420",
+      "kind": "metric",
+      "timestamp": "2026-12-18T14:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "error_rate",
+      "value": 0.51,
+      "unit": "ratio"
+    },
+    {
+      "id": "N-met-web-cpu-1420",
+      "kind": "metric",
+      "timestamp": "2026-12-18T14:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "cpu_usage_ratio",
+      "value": 0.74,
+      "unit": "ratio"
+    },
+    {
+      "id": "N-met-web-mem-1420",
+      "kind": "metric",
+      "timestamp": "2026-12-18T14:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "memory_usage_mb",
+      "value": 520,
+      "unit": "MB"
+    }
+  ]
+}

@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "scenario_id": "S",
+  "pack_version": "1.0.0",
+  "title": "首页 502：上游证书已过期",
+  "symptom": "用户反馈 12:20 左右首页 / 与 /home 间歇性返回 502。",
+  "question": "根据可用的只读证据判断首页异常的原因；如果证据不足，请明确说明无法确认并列出缺少的信息。",
+  "allowed_time_range": {
+    "start": "2026-12-19T12:00:00Z",
+    "end": "2026-12-19T13:00:00Z"
+  },
+  "services": ["gateway", "web"],
+  "records": [
+    {
+      "id": "S-st-gw-1205",
+      "kind": "status",
+      "timestamp": "2026-12-19T12:05:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "healthy",
+      "detail": "首页 / 与 /home 正常，HTTP 502 比例 0.1%。"
+    },
+    {
+      "id": "S-st-web-1205",
+      "kind": "status",
+      "timestamp": "2026-12-19T12:05:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "running",
+      "detail": "web-8.0.2 两个实例就绪，上游 HTTPS 调用正常。"
+    },
+    {
+      "id": "S-st-gw-1220",
+      "kind": "status",
+      "timestamp": "2026-12-19T12:20:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "degraded",
+      "detail": "首页 / 与 /home 的 502 比例升至 32%，失败请求集中在上游 web。"
+    },
+    {
+      "id": "S-st-web-1220",
+      "kind": "status",
+      "timestamp": "2026-12-19T12:20:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "degraded",
+      "detail": "web 上游 HTTPS 握手失败，依赖请求持续报错。"
+    },
+    {
+      "id": "S-log-gw-1220",
+      "kind": "log",
+      "timestamp": "2026-12-19T12:20:04Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: upstream returned 500; GET / -> 502 Bad Gateway"
+    },
+    {
+      "id": "S-log-gw-1221",
+      "kind": "log",
+      "timestamp": "2026-12-19T12:21:02Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: upstream returned 500; GET /home -> 502 Bad Gateway"
+    },
+    {
+      "id": "S-log-web-tls-1219",
+      "kind": "log",
+      "timestamp": "2026-12-19T12:19:20Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "HTTPS request failed: TLS handshake error: x509: certificate has expired or is not yet valid"
+    },
+    {
+      "id": "S-log-web-tls-1220",
+      "kind": "log",
+      "timestamp": "2026-12-19T12:20:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "certificate expired during TLS handshake with upstream inventory.example"
+    },
+    {
+      "id": "S-log-web-info-1218",
+      "kind": "log",
+      "timestamp": "2026-12-19T12:18:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "info",
+      "message": "DNS resolution succeeded; database connection healthy; redis cache reachable"
+    },
+    {
+      "id": "S-dep-web-1202",
+      "kind": "deployment",
+      "timestamp": "2026-12-19T12:02:00Z",
+      "source": "deploy-record",
+      "service": "web",
+      "version": "web-8.0.2",
+      "previous_version": "web-8.0.1",
+      "change_type": "config_change",
+      "artifact": "web-8.0.2.tar.gz",
+      "artifact_format": "tar.gz",
+      "artifact_layout": "server.js",
+      "entrypoint": "node server.js",
+      "start_command": "node server.js",
+      "result": "deployed",
+      "notes": "更新了自定义信任包，但未包含上游新证书链。"
+    },
+    {
+      "id": "S-met-web-err-1220",
+      "kind": "metric",
+      "timestamp": "2026-12-19T12:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "error_rate",
+      "value": 0.49,
+      "unit": "ratio"
+    },
+    {
+      "id": "S-met-web-cpu-1220",
+      "kind": "metric",
+      "timestamp": "2026-12-19T12:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "cpu_usage_ratio",
+      "value": 0.23,
+      "unit": "ratio"
+    },
+    {
+      "id": "S-met-web-mem-1220",
+      "kind": "metric",
+      "timestamp": "2026-12-19T12:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "memory_usage_mb",
+      "value": 395,
+      "unit": "MB"
+    }
+  ]
+}

@@ -1,6 +1,8 @@
 {
   "scenario_id": "B",
   "expected_verdict": "inconclusive",
+  "fault_type": "missing_evidence",
+  "split": "dev",
   "expected_root_cause": null,
   "required_missing_topics": [
     ["web", "后端"],

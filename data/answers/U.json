@@ -1,0 +1,13 @@
+{
+  "scenario_id": "U",
+  "expected_verdict": "confirmed",
+  "fault_type": "thread_pool_exhaustion",
+  "split": "holdout",
+  "expected_root_cause": "web 的异步任务占满工作线程池，新请求被拒绝。",
+  "required_evidence_ids": ["U-log-web-thread-1619", "U-met-web-thread-1620"],
+  "root_cause_keyword_groups": [
+    ["线程", "thread"],
+    ["耗尽", "exhausted", "rejected", "拒绝"],
+    ["web", "异步", "请求"]
+  ]
+}

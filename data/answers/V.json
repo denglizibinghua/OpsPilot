@@ -1,0 +1,13 @@
+{
+  "scenario_id": "V",
+  "expected_verdict": "confirmed",
+  "fault_type": "configuration_error",
+  "split": "holdout",
+  "expected_root_cause": "web 加载 search-v3 功能开关时配置无效，配置校验失败。",
+  "required_evidence_ids": ["V-log-web-config-1819", "V-met-web-err-1820"],
+  "root_cause_keyword_groups": [
+    ["配置", "config", "feature"],
+    ["无效", "错误", "报错", "失败", "非法", "validation", "invalid", "error"],
+    ["web", "启动", "search"]
+  ]
+}

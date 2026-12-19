@@ -1,0 +1,12 @@
+{
+  "scenario_id": "J",
+  "expected_verdict": "inconclusive",
+  "fault_type": "partial_evidence",
+  "split": "dev",
+  "expected_root_cause": null,
+  "required_missing_topics": [
+    ["web", "后端"],
+    ["日志", "log"],
+    ["发布", "变更", "部署"]
+  ]
+}

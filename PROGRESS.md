@@ -1,5 +1,50 @@
 # OpsPilot 项目进度
 
+## 2026-12-19 · 完成 O3：30 场景评测集、批量指标、失败归因与真实模型验证
+
+### 已实现
+
+- **评测集扩展到 30 个虚构场景**（A–Z、AA–AD），22 个 `confirmed`、5 个 `inconclusive`（B/J/Y/Z/AC）、3 个 `no_fault`（H/AA/AB），共 16 种故障/证据类型。新增 K–P（开发集）：DNS 解析失败、TLS 证书过期、数据库锁等待、线程池耗尽、配置无效、数据库认证失败；Q–AD（留出集）：上述根因的不同措辞变体、Redis 认证失败、缺少状态/日志/发布、只有信息级干扰日志、完整/稀疏正常对照、只有笼统错误日志等。
+- **数据划分**：答案增加 `fault_type` 与 `split`（`dev` 16 个、`holdout` 14 个），`load_answer` 校验；`eval --split all|dev|holdout` 可单独运行。故障包按自然顺序排序（A–Z、AA–AD），所有证据 ID 跨场景唯一。
+- **批量评测模块 `opspilot/suite.py`**：`run_evaluation_suite` 对选定场景运行固定流程/直接材料/自主工具，输出总体、按期望结论、按故障类型、按数据划分四组指标，包括根因命中率、正确放弃率、正常对照通过率、错误断言率、引用有效率、证据支持率、工具成功率、平均工具调用、平均耗时、估算 tokens、真实 API tokens。
+- **失败归因**：每个失败样本归入 `tool_selection`、`evidence_acquisition`、`context_loss`、`judgment`、`report_generation` 之一，并记录中文原因和缺失证据/主题细节。`eval` 默认保存 `runs/eval-<provider>[-<split>]-<methods>.json`。
+- **新增指标和诊断模式**：指标增加 `request_latency_ms`、`db_lock_wait_seconds`、`thread_pool_active_ratio`；`diagnosis.py` 增加 OOM、DNS、TLS 过期、数据库认证失败、数据库锁等待、线程池耗尽、配置错误规则，并支持 Redis 认证失败。共享诊断器只让 `error`/`warn` 日志参与故障规则，信息级日志中故意写入的 timeout/redis/database/certificate 等干扰词不会触发故障断言。
+- **正常对照与循环改进**：H 增加请求延迟指标（42/39ms）和 `H-met-web-latency-1520` 必需证据；`LoopConfig.max_steps` 默认从 6 提升到 8，CLI `run` 同步（离线 mock 仍是 4/5/6 步）。DeepSeek 系统提示明确正常状态应查完整指标与发布记录、`no_fault` 应引用状态/关键健康指标/发布证据，并避免对无记录服务反复单指标试探。
+- **关键词口径修正**：真实模型对 O/V 配置错误给出完全正确的根因，但使用“配置校验失败/非法配置/报错”，原关键词组未覆盖这些同义表达而误判未命中；在 O/V 答案中补充“失败/非法/报错/校验”等词后，重评保存的响应及真实复跑均通过。没有放宽结论或必需证据要求。
+- **测试**：新增 `tests/test_suite.py` 等用例，覆盖 30 场景离线 Agent/直接材料、评测统计、错误断言率、工具成功率、五类失败归因、`--split holdout`、CLI 保存记录、新指标校验、split/fault_type 校验；总计 **236 passed**。
+
+### 已执行命令与结果
+
+- `.\.venv\Scripts\python.exe -m pytest` → **236 passed in 7.44s**（最终代码，固定时钟完全离线）。
+- `.\.venv\Scripts\python.exe -m opspilot list` → 列出 30 个场景（A–Z、AA–AD），证据数 5–24 条不等；未连接外部服务。
+- `.\.venv\Scripts\python.exe -m opspilot eval --methods direct,agent --no-save` → 离线确定性模型 30 场景全部通过：两种方法均 30/30、根因命中 22/22、正确放弃 5/5、正常对照 3/3、错误断言 0、引用/证据支持/工具成功率 100%；自主工具平均 5.07 次工具调用。
+- `.\.venv\Scripts\python.exe -m opspilot eval --methods fixed --no-save` → 固定流程 2/30（dev 2/16、holdout 0/14）：根因命中 1/22、正确放弃 1/5、正常对照 0/3，失败归因 24 个 `judgment` + 4 个 `report_generation`，作为弱对照组。
+- 重复测试 A/B 标准输出逐字节一致、CLI 的 `--no-save` 不落盘、检查点恢复与回放一致性均继续通过（自动化测试覆盖）；离线 demo 文件与 CLI 输出保持逐字节一致。
+- 真实 DeepSeek 完整运行：
+  - `.\.venv\Scripts\python.exe -m opspilot eval --methods direct,agent --provider deepseek --runs-dir runs\deepseek-eval`
+  - 保留 JSON：`runs\deepseek-eval\eval-deepseek-direct-agent.json`（`runs/` 已忽略，未提交；不含密钥）。
+  - 初测：直接材料 23/30（dev 13/16、holdout 10/14，30 次 API、68,502 tokens，错误断言 5/30=16.7%，平均 2.64s）；自主工具 28/30（dev 15/16、holdout 13/14，260 次 API、666,524 tokens，平均 7.67 次工具调用/7.93s，引用有效、证据支持、工具成功均 100%）。
+  - 初测失败：自主工具仅 O/V 的配置错误关键词误判；直接材料还包含 B/J/Y/Z/AC 五个证据不足场景错误断言 `confirmed`、O 关键词误判、AA 正常对照报告漏引必需 `error_rate` 证据。
+  - 关键词修正后，用保存的同一批 30 个响应按最终评测口径重评：直接材料 24/30（dev 14/16、holdout 10/14，错误断言仍 5/30），自主工具 **30/30**（dev 16/16、holdout **14/14**），自主工具错误断言 0。
+  - 真实复跑 O/V：`.\.venv\Scripts\python.exe -m opspilot eval --packs O,V --methods direct,agent --provider deepseek --runs-dir runs\deepseek-eval-recheck` → 两种方法均 2/2 通过；自主工具平均 8 次工具调用、45,112 API tokens，直接材料 4,246 API tokens。
+- 人工抽查真实报告：O/V 的 summary/cause 明确说明配置校验失败、非法配置值（PAYMENT_TIMEOUT_MS=0 / CACHE_TTL_SECONDS=-5），引用对应配置错误日志、发布记录和错误率证据，属于正确结论；直接材料 B/J/Y/Z/AC 在缺少后端证据时把“上游 web 异常/重启”当成已确认根因，属于真实错误断言，保留为评测发现，不修改答案掩盖。
+
+### 失败与修正
+
+- 第一次实现 `split` 汇总时测试断言把直接材料的 `tool_success_rate=None` 与自主工具混在一起，已拆分断言；`fault_type`/`split` 校验和新增指标测试补齐。
+- `attribute_failure` 初版在“预期 confirmed 但实际 inconclusive”时先报“必需证据未引用”，导致固定流程全部归为报告生成；调整为先判断结论是否一致，再判断证据引用/上下文压缩，固定流程的 C–X 等失败正确归为 `judgment`，J/Y/Z/AC 归为 `report_generation`。
+- 留出场景 Z/AD 故意把 timeout/Redis/证书/OOM 等词放进 `info` 日志；将故障规则限定为 `error`/`warn` 日志后，信息级干扰不会触发错误根因。
+- DeepSeek 真实 H 先因缺少延迟指标保守 `inconclusive`；加入 `request_latency_ms` 与报告规则后可返回 `no_fault`，但首次 6 步没有收齐 web 错误率/发布证据；将默认 `max_steps` 提高到 8 并在多指标查询后，完整评测的 3 个正常对照在自主工具下全部通过。
+- O/V 真实报告初测被判关键词未命中：报告已经明确“配置校验失败/非法配置/报错”，属于答案同义词覆盖不足，不是模型错误；补充同义词后只做重评和 O/V 真实验证，没有改动留出集的根因判断标准。
+
+### 当前限制与下一步
+
+- 真实模型结果是一次固定配置下的记录；即使 temperature=0，服务端模型变化也可能带来措辞或行为波动，后续可用同一 `eval` 命令继续复现对比，不把一次 30/30 当作长期保证。
+- 当前 30 个场景达到 O3 的 30–50 目标下限，全部为本地虚构数据；仍需真实生产只读接入、更多故障类型或跨案例检索时再扩展。
+- 当前无服务复用、复杂分支和跨案例检索需求，未引入 FastAPI、MCP、LangGraph、数据库/向量库；运行时保持 Python 标准库，自动化测试保持完全离线。
+- 单次工具超时仍为执行后按可注入时钟判定；本地工具为纯内存读取，没有外部 I/O。
+- 直接材料方法在证据不足样本上出现 5 次错误断言，说明长上下文一次性输入不能替代自主工具对缺失证据的显式检查；后续若增加方法，应保留此对照指标。
+
 ## 2026-12-19 · 接入可选的 DeepSeek 真实模型适配器并完成真实 API 验证
 
 ### 环境与凭据检查

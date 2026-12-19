@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "scenario_id": "J",
+  "pack_version": "1.0.0",
+  "title": "首页 502：仅有 web 指标，缺少日志与发布记录",
+  "symptom": "用户反馈 18:20 左右首页 / 与 /home 间歇性返回 502，随后偶发 504。",
+  "question": "根据可用的只读证据判断首页异常的原因；如果证据不足，请明确说明无法确认并列出缺少的信息。",
+  "allowed_time_range": {
+    "start": "2026-12-17T18:00:00Z",
+    "end": "2026-12-17T19:00:00Z"
+  },
+  "services": ["gateway", "web"],
+  "records": [
+    {
+      "id": "J-st-gw-1805",
+      "kind": "status",
+      "timestamp": "2026-12-17T18:05:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "healthy",
+      "detail": "首页 / 与 /home 正常，HTTP 502 比例 0.1%。"
+    },
+    {
+      "id": "J-st-gw-1820",
+      "kind": "status",
+      "timestamp": "2026-12-17T18:20:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "degraded",
+      "detail": "首页 / 与 /home 的 502/504 比例升至 31%，失败请求集中在上游 web。"
+    },
+    {
+      "id": "J-st-gw-1835",
+      "kind": "status",
+      "timestamp": "2026-12-17T18:35:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "degraded",
+      "detail": "首页 / 与 /home 的 502/504 比例为 28%，仍集中在上游 web。"
+    },
+    {
+      "id": "J-st-web-1820",
+      "kind": "status",
+      "timestamp": "2026-12-17T18:20:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "degraded",
+      "detail": "web-5.4.0 健康检查失败并反复重启，具体原因需查看应用日志。"
+    },
+    {
+      "id": "J-st-web-1835",
+      "kind": "status",
+      "timestamp": "2026-12-17T18:35:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "degraded",
+      "detail": "实例仍处于异常退出状态，重启次数持续增加。"
+    },
+    {
+      "id": "J-log-gw-1820",
+      "kind": "log",
+      "timestamp": "2026-12-17T18:20:04Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: connect: connection refused; GET / -> 502 Bad Gateway"
+    },
+    {
+      "id": "J-log-gw-1821",
+      "kind": "log",
+      "timestamp": "2026-12-17T18:21:02Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: gateway timeout after 5000ms; GET /home -> 504 Gateway Timeout"
+    },
+    {
+      "id": "J-log-gw-1808",
+      "kind": "log",
+      "timestamp": "2026-12-17T18:08:00Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "warn",
+      "message": "web 日志采集代理离线，应用日志暂时无法获取；不要用其他场景结论替代当前证据。"
+    },
+    {
+      "id": "J-met-web-error-1820",
+      "kind": "metric",
+      "timestamp": "2026-12-17T18:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "error_rate",
+      "value": 0.63,
+      "unit": "ratio"
+    },
+    {
+      "id": "J-met-web-restart-1820",
+      "kind": "metric",
+      "timestamp": "2026-12-17T18:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "restart_count",
+      "value": 5,
+      "unit": "count"
+    },
+    {
+      "id": "J-met-web-cpu-1820",
+      "kind": "metric",
+      "timestamp": "2026-12-17T18:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "cpu_usage_ratio",
+      "value": 0.41,
+      "unit": "ratio"
+    },
+    {
+      "id": "J-met-web-memory-1820",
+      "kind": "metric",
+      "timestamp": "2026-12-17T18:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "memory_usage_mb",
+      "value": 420,
+      "unit": "MB"
+    },
+    {
+      "id": "J-met-web-disk-1820",
+      "kind": "metric",
+      "timestamp": "2026-12-17T18:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "disk_usage_ratio",
+      "value": 0.52,
+      "unit": "ratio"
+    }
+  ]
+}

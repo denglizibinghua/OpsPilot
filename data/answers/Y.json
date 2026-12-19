@@ -1,0 +1,13 @@
+{
+  "scenario_id": "Y",
+  "expected_verdict": "inconclusive",
+  "fault_type": "partial_evidence",
+  "split": "holdout",
+  "expected_root_cause": null,
+  "required_missing_topics": [
+    ["web", "后端"],
+    ["状态", "status", "实例"],
+    ["日志", "log"],
+    ["发布", "变更", "部署"]
+  ]
+}

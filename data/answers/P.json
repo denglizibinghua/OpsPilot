@@ -1,0 +1,13 @@
+{
+  "scenario_id": "P",
+  "expected_verdict": "confirmed",
+  "fault_type": "database_auth_failed",
+  "split": "dev",
+  "expected_root_cause": "web 连接数据库的凭据认证失败（Access denied）。",
+  "required_evidence_ids": ["P-log-web-dbauth-1819", "P-met-web-err-1820"],
+  "root_cause_keyword_groups": [
+    ["数据库", "database", "mysql"],
+    ["认证", "密码", "password", "access denied", "credential"],
+    ["失败", "failed", "denied", "拒绝"]
+  ]
+}

@@ -48,6 +48,12 @@ def load_answer(
         raise AnswerValidationError(f"{path}: 标准答案必须是 JSON 对象")
     if data.get("scenario_id") != scenario_id:
         raise AnswerValidationError(f"{path}: scenario_id 与文件名不一致")
+    if "fault_type" in data and (
+        not isinstance(data["fault_type"], str) or not data["fault_type"].strip()
+    ):
+        raise AnswerValidationError(f"{path}: fault_type 必须是非空字符串")
+    if "split" in data and data["split"] not in {"dev", "holdout"}:
+        raise AnswerValidationError(f"{path}: split 必须是 dev 或 holdout")
     verdict = data.get("expected_verdict")
     if verdict == "confirmed":
         required_ids = data.get("required_evidence_ids")
@@ -204,6 +210,8 @@ def evaluate_run(result: Any, answer: dict[str, Any]) -> dict[str, Any]:
         "scenario_id": data.get("scenario_id"),
         "pack_version": data.get("pack_version"),
         "model_name": data.get("model_name"),
+        "fault_type": answer.get("fault_type"),
+        "split": answer.get("split"),
         "expected_verdict": expected,
         "verdict": verdict,
         "root_cause_hit": root_cause_hit,

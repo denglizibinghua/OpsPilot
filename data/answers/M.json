@@ -1,0 +1,13 @@
+{
+  "scenario_id": "M",
+  "expected_verdict": "confirmed",
+  "fault_type": "db_lock_wait",
+  "split": "dev",
+  "expected_root_cause": "web 的数据库事务发生锁等待超时或死锁，请求阻塞失败。",
+  "required_evidence_ids": ["M-log-web-lock-1219", "M-met-web-lock-1220"],
+  "root_cause_keyword_groups": [
+    ["锁", "lock"],
+    ["等待", "deadlock", "死锁", "超时"],
+    ["数据库", "事务", "transaction"]
+  ]
+}

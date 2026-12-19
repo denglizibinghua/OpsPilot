@@ -1,6 +1,8 @@
 {
   "scenario_id": "C",
   "expected_verdict": "confirmed",
+  "fault_type": "disk_full",
+  "split": "dev",
   "expected_root_cause": "web 日志写入导致磁盘写满（ENOSPC），健康检查失败并退出。",
   "required_evidence_ids": ["C-log-web-enospc-0820", "C-met-web-disk-0820"],
   "root_cause_keyword_groups": [

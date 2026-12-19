@@ -1,0 +1,13 @@
+{
+  "scenario_id": "N",
+  "expected_verdict": "confirmed",
+  "fault_type": "thread_pool_exhaustion",
+  "split": "dev",
+  "expected_root_cause": "web 的工作线程池耗尽并拒绝新请求。",
+  "required_evidence_ids": ["N-log-web-thread-1419", "N-met-web-thread-1420"],
+  "root_cause_keyword_groups": [
+    ["线程", "thread"],
+    ["耗尽", "exhausted", "拒绝", "rejected"],
+    ["web", "请求"]
+  ]
+}

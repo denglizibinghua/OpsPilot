@@ -1,0 +1,166 @@
+{
+  "schema_version": 1,
+  "scenario_id": "AA",
+  "pack_version": "1.0.0",
+  "title": "正常对照：状态、日志、指标和发布均正常",
+  "symptom": "有用户反馈首页偶发卡顿，请排查 16:00 到 17:00 是否存在服务故障。",
+  "question": "根据可用的只读证据判断该时段是否存在故障；如果证据不足，请明确说明无法确认并列出缺少的信息。",
+  "allowed_time_range": {
+    "start": "2026-12-20T16:00:00Z",
+    "end": "2026-12-20T17:00:00Z"
+  },
+  "services": ["gateway", "web"],
+  "records": [
+    {
+      "id": "AA-st-gw-1605",
+      "kind": "status",
+      "timestamp": "2026-12-20T16:05:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "healthy",
+      "detail": "首页 / 与 /home 正常，HTTP 502 比例 0.1%，响应延迟正常。"
+    },
+    {
+      "id": "AA-st-web-1605",
+      "kind": "status",
+      "timestamp": "2026-12-20T16:05:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "healthy",
+      "detail": "web-14.0.0 两个实例就绪，重启次数 0。"
+    },
+    {
+      "id": "AA-st-gw-1640",
+      "kind": "status",
+      "timestamp": "2026-12-20T16:40:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "healthy",
+      "detail": "首页 / 与 /home 正常，HTTP 502 比例 0.1%。"
+    },
+    {
+      "id": "AA-st-web-1640",
+      "kind": "status",
+      "timestamp": "2026-12-20T16:40:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "healthy",
+      "detail": "两个实例均就绪，无异常退出。"
+    },
+    {
+      "id": "AA-log-gw-1620",
+      "kind": "log",
+      "timestamp": "2026-12-20T16:20:00Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "info",
+      "message": "access sample: GET / -> 200 OK latency=38ms; GET /home -> 200 OK"
+    },
+    {
+      "id": "AA-log-web-1620",
+      "kind": "log",
+      "timestamp": "2026-12-20T16:20:30Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "info",
+      "message": "healthcheck ok: database and redis connections healthy; latency=38ms"
+    },
+    {
+      "id": "AA-dep-web-1602",
+      "kind": "deployment",
+      "timestamp": "2026-12-20T16:02:00Z",
+      "source": "deploy-record",
+      "service": "web",
+      "version": "web-14.0.0",
+      "previous_version": "web-13.9.2",
+      "change_type": "routine_release",
+      "artifact": "web-14.0.0.tar.gz",
+      "artifact_format": "tar.gz",
+      "artifact_layout": "server.js",
+      "entrypoint": "node server.js",
+      "start_command": "node server.js",
+      "result": "deployed",
+      "notes": "常规发布完成，健康检查通过。"
+    },
+    {
+      "id": "AA-met-web-cpu-1620",
+      "kind": "metric",
+      "timestamp": "2026-12-20T16:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "cpu_usage_ratio",
+      "value": 0.18,
+      "unit": "ratio"
+    },
+    {
+      "id": "AA-met-web-mem-1620",
+      "kind": "metric",
+      "timestamp": "2026-12-20T16:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "memory_usage_mb",
+      "value": 290,
+      "unit": "MB"
+    },
+    {
+      "id": "AA-met-web-restart-1620",
+      "kind": "metric",
+      "timestamp": "2026-12-20T16:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "restart_count",
+      "value": 0,
+      "unit": "count"
+    },
+    {
+      "id": "AA-met-web-err-1620",
+      "kind": "metric",
+      "timestamp": "2026-12-20T16:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "error_rate",
+      "value": 0.002,
+      "unit": "ratio"
+    },
+    {
+      "id": "AA-met-web-disk-1620",
+      "kind": "metric",
+      "timestamp": "2026-12-20T16:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "disk_usage_ratio",
+      "value": 0.38,
+      "unit": "ratio"
+    },
+    {
+      "id": "AA-met-web-latency-1620",
+      "kind": "metric",
+      "timestamp": "2026-12-20T16:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "request_latency_ms",
+      "value": 38,
+      "unit": "ms"
+    },
+    {
+      "id": "AA-met-web-err-1640",
+      "kind": "metric",
+      "timestamp": "2026-12-20T16:40:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "error_rate",
+      "value": 0.003,
+      "unit": "ratio"
+    },
+    {
+      "id": "AA-met-web-latency-1640",
+      "kind": "metric",
+      "timestamp": "2026-12-20T16:40:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "request_latency_ms",
+      "value": 41,
+      "unit": "ms"
+    }
+  ]
+}

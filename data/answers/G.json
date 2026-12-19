@@ -1,6 +1,8 @@
 {
   "scenario_id": "G",
   "expected_verdict": "confirmed",
+  "fault_type": "connection_pool_exhaustion",
+  "split": "dev",
   "expected_root_cause": "web 的数据库连接池耗尽并等待超时。",
   "required_evidence_ids": ["G-log-web-pool-1319", "G-met-web-poolwait-1320"],
   "root_cause_keyword_groups": [

@@ -1,0 +1,13 @@
+{
+  "scenario_id": "K",
+  "expected_verdict": "confirmed",
+  "fault_type": "dns_failure",
+  "split": "dev",
+  "expected_root_cause": "web 解析依赖服务域名失败（NXDOMAIN/SERVFAIL）。",
+  "required_evidence_ids": ["K-log-web-dns-0819", "K-met-web-err-0820"],
+  "root_cause_keyword_groups": [
+    ["dns", "域名", "解析"],
+    ["失败", "no such host", "nxdomain", "servfail"],
+    ["web", "依赖", "inventory", "payments"]
+  ]
+}

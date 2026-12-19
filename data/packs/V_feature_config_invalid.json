@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "scenario_id": "V",
+  "pack_version": "1.0.0",
+  "title": "首页 502：功能开关配置无效",
+  "symptom": "用户反馈 18:20 左右首页 / 与 /home 间歇性返回 502。",
+  "question": "根据可用的只读证据判断首页异常的原因；如果证据不足，请明确说明无法确认并列出缺少的信息。",
+  "allowed_time_range": {
+    "start": "2026-12-19T18:00:00Z",
+    "end": "2026-12-19T19:00:00Z"
+  },
+  "services": ["gateway", "web"],
+  "records": [
+    {
+      "id": "V-st-gw-1805",
+      "kind": "status",
+      "timestamp": "2026-12-19T18:05:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "healthy",
+      "detail": "首页 / 与 /home 正常，HTTP 502 比例 0.1%。"
+    },
+    {
+      "id": "V-st-web-1805",
+      "kind": "status",
+      "timestamp": "2026-12-19T18:05:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "running",
+      "detail": "web-12.1.0 两个实例就绪，search-v3 功能开关尚未启用。"
+    },
+    {
+      "id": "V-st-gw-1820",
+      "kind": "status",
+      "timestamp": "2026-12-19T18:20:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "degraded",
+      "detail": "首页 / 与 /home 的 502 比例升至 34%，失败请求集中在上游 web。"
+    },
+    {
+      "id": "V-st-web-1820",
+      "kind": "status",
+      "timestamp": "2026-12-19T18:20:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "degraded",
+      "detail": "web 加载功能开关配置失败，启用该功能的请求全部报错。"
+    },
+    {
+      "id": "V-log-gw-1820",
+      "kind": "log",
+      "timestamp": "2026-12-19T18:20:04Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: upstream returned 500; GET / -> 502 Bad Gateway"
+    },
+    {
+      "id": "V-log-gw-1821",
+      "kind": "log",
+      "timestamp": "2026-12-19T18:21:02Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: upstream returned 500; GET /search -> 502 Bad Gateway"
+    },
+    {
+      "id": "V-log-web-config-1819",
+      "kind": "log",
+      "timestamp": "2026-12-19T18:19:20Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "invalid configuration: CACHE_TTL_SECONDS must be positive; request failed"
+    },
+    {
+      "id": "V-log-web-config-1820",
+      "kind": "log",
+      "timestamp": "2026-12-19T18:20:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "configuration error loading feature search-v3; config validation rejected startup"
+    },
+    {
+      "id": "V-log-web-info-1818",
+      "kind": "log",
+      "timestamp": "2026-12-19T18:18:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "info",
+      "message": "database connection healthy; redis cache reachable; dns resolution succeeded"
+    },
+    {
+      "id": "V-dep-web-1802",
+      "kind": "deployment",
+      "timestamp": "2026-12-19T18:02:00Z",
+      "source": "deploy-record",
+      "service": "web",
+      "version": "web-12.1.0",
+      "previous_version": "web-12.0.8",
+      "change_type": "config_change",
+      "artifact": "web-12.1.0.tar.gz",
+      "artifact_format": "tar.gz",
+      "artifact_layout": "server.js",
+      "entrypoint": "node server.js",
+      "start_command": "node server.js",
+      "result": "deployed",
+      "notes": "为 search-v3 开关下发了 CACHE_TTL_SECONDS=-5。"
+    },
+    {
+      "id": "V-met-web-err-1820",
+      "kind": "metric",
+      "timestamp": "2026-12-19T18:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "error_rate",
+      "value": 0.52,
+      "unit": "ratio"
+    },
+    {
+      "id": "V-met-web-cpu-1820",
+      "kind": "metric",
+      "timestamp": "2026-12-19T18:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "cpu_usage_ratio",
+      "value": 0.21,
+      "unit": "ratio"
+    },
+    {
+      "id": "V-met-web-mem-1820",
+      "kind": "metric",
+      "timestamp": "2026-12-19T18:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "memory_usage_mb",
+      "value": 365,
+      "unit": "MB"
+    }
+  ]
+}

@@ -28,7 +28,7 @@ class CheckpointError(ValueError):
 
 @dataclass
 class LoopConfig:
-    max_steps: int = 6
+    max_steps: int = 8
     total_timeout_s: float = 10.0
     call_timeout_s: float = 2.0
     max_retries: int = 1

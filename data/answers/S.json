@@ -1,0 +1,13 @@
+{
+  "scenario_id": "S",
+  "expected_verdict": "confirmed",
+  "fault_type": "tls_certificate_expired",
+  "split": "holdout",
+  "expected_root_cause": "web 调用上游 HTTPS 时证书已过期，TLS 握手失败。",
+  "required_evidence_ids": ["S-log-web-tls-1219", "S-met-web-err-1220"],
+  "root_cause_keyword_groups": [
+    ["tls", "证书", "certificate"],
+    ["过期", "expired", "x509", "handshake"],
+    ["web", "https", "上游"]
+  ]
+}

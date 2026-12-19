@@ -1,0 +1,20 @@
+{
+  "scenario_id": "AB",
+  "expected_verdict": "no_fault",
+  "fault_type": "normal_control",
+  "split": "holdout",
+  "expected_summary": "故障时段 gateway 与 web 状态健康，资源指标（含延迟）正常，无异常证据。",
+  "required_evidence_ids": [
+    "AB-st-gw-1820",
+    "AB-st-web-1820",
+    "AB-met-web-err-1820",
+    "AB-met-web-latency-1820"
+  ],
+  "no_fault_keyword_groups": [
+    ["未发现", "没有发现"],
+    ["健康", "正常"],
+    ["gateway"],
+    ["web"],
+    ["延迟", "latency"]
+  ]
+}

@@ -43,6 +43,28 @@ def test_load_answer_returns_independent_ground_truth():
             json.dumps({"scenario_id": "X", "expected_verdict": "no_fault"}),
             "no_fault_keyword_groups",
         ),
+        (
+            json.dumps(
+                {
+                    "scenario_id": "X",
+                    "expected_verdict": "inconclusive",
+                    "fault_type": "",
+                    "required_missing_topics": [["日志"]],
+                }
+            ),
+            "fault_type",
+        ),
+        (
+            json.dumps(
+                {
+                    "scenario_id": "X",
+                    "expected_verdict": "inconclusive",
+                    "split": "test",
+                    "required_missing_topics": [["日志"]],
+                }
+            ),
+            "split",
+        ),
     ],
 )
 def test_load_answer_rejects_bad_answers(tmp_path, content, expected):
@@ -65,6 +87,8 @@ def test_evaluation_record_fields_and_hit(pack_a, answer_a):
     assert evaluation["scenario_id"] == "A"
     assert evaluation["pack_version"] == pack_a.pack_version
     assert evaluation["model_name"] == result.model_name
+    assert evaluation["fault_type"] == answer_a["fault_type"]
+    assert evaluation["split"] == "dev"
     assert evaluation["expected_verdict"] == "confirmed"
     assert evaluation["verdict"] == "confirmed"
     assert evaluation["root_cause_hit"] is True

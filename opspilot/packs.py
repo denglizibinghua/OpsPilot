@@ -252,7 +252,7 @@ def load_packs_from_dir(packs_dir: str | Path | None = None) -> list[FaultPack]:
             raise PackValidationError(f"场景 ID 重复: {pack.scenario_id}")
         seen.add(pack.scenario_id)
         packs.append(pack)
-    packs.sort(key=lambda item: item.scenario_id)
+    packs.sort(key=lambda item: (len(item.scenario_id), item.scenario_id))
     return packs
 
 

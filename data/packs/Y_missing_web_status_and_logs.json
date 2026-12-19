@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "scenario_id": "Y",
+  "pack_version": "1.0.0",
+  "title": "首页 502：缺少 web 状态、日志和发布记录",
+  "symptom": "用户反馈 12:20 左右首页 / 与 /home 间歇性返回 502。",
+  "question": "根据可用的只读证据判断首页异常的原因；如果证据不足，请明确说明无法确认并列出缺少的信息。",
+  "allowed_time_range": {
+    "start": "2026-12-20T12:00:00Z",
+    "end": "2026-12-20T13:00:00Z"
+  },
+  "services": ["gateway", "web"],
+  "records": [
+    {
+      "id": "Y-st-gw-1205",
+      "kind": "status",
+      "timestamp": "2026-12-20T12:05:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "healthy",
+      "detail": "首页 / 与 /home 正常，HTTP 502 比例 0.1%。"
+    },
+    {
+      "id": "Y-st-gw-1220",
+      "kind": "status",
+      "timestamp": "2026-12-20T12:20:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "degraded",
+      "detail": "首页 / 与 /home 的 502 比例升至 32%，失败请求集中在上游 web。"
+    },
+    {
+      "id": "Y-log-gw-1220",
+      "kind": "log",
+      "timestamp": "2026-12-20T12:20:04Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: upstream returned 502; GET / -> 502 Bad Gateway"
+    },
+    {
+      "id": "Y-log-gw-1221",
+      "kind": "log",
+      "timestamp": "2026-12-20T12:21:02Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: upstream returned 500; GET /home -> 502 Bad Gateway"
+    },
+    {
+      "id": "Y-met-web-err-1220",
+      "kind": "metric",
+      "timestamp": "2026-12-20T12:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "error_rate",
+      "value": 0.61,
+      "unit": "ratio"
+    },
+    {
+      "id": "Y-met-web-restart-1220",
+      "kind": "metric",
+      "timestamp": "2026-12-20T12:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "restart_count",
+      "value": 2,
+      "unit": "count"
+    }
+  ]
+}

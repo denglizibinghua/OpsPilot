@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "scenario_id": "L",
+  "pack_version": "1.0.0",
+  "title": "首页 502：TLS 证书过期",
+  "symptom": "用户反馈 10:20 左右首页 / 与 /home 间歇性返回 502。",
+  "question": "根据可用的只读证据判断首页异常的原因；如果证据不足，请明确说明无法确认并列出缺少的信息。",
+  "allowed_time_range": {
+    "start": "2026-12-18T10:00:00Z",
+    "end": "2026-12-18T11:00:00Z"
+  },
+  "services": ["gateway", "web"],
+  "records": [
+    {
+      "id": "L-st-gw-1005",
+      "kind": "status",
+      "timestamp": "2026-12-18T10:05:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "healthy",
+      "detail": "首页 / 与 /home 正常，HTTP 502 比例 0.1%。"
+    },
+    {
+      "id": "L-st-web-1005",
+      "kind": "status",
+      "timestamp": "2026-12-18T10:05:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "running",
+      "detail": "web-3.6.2 两个实例就绪，依赖 HTTPS 调用正常。"
+    },
+    {
+      "id": "L-st-gw-1020",
+      "kind": "status",
+      "timestamp": "2026-12-18T10:20:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "degraded",
+      "detail": "首页 / 与 /home 的 502 比例升至 29%，失败请求集中在上游 web。"
+    },
+    {
+      "id": "L-st-web-1020",
+      "kind": "status",
+      "timestamp": "2026-12-18T10:20:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "degraded",
+      "detail": "web 到支付依赖的 HTTPS 请求失败，请求错误率升高。"
+    },
+    {
+      "id": "L-log-gw-1020",
+      "kind": "log",
+      "timestamp": "2026-12-18T10:20:04Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: upstream returned 502; GET / -> 502 Bad Gateway"
+    },
+    {
+      "id": "L-log-gw-1021",
+      "kind": "log",
+      "timestamp": "2026-12-18T10:21:02Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: upstream returned 500; GET /checkout -> 502 Bad Gateway"
+    },
+    {
+      "id": "L-log-web-tls-1019",
+      "kind": "log",
+      "timestamp": "2026-12-18T10:19:20Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "upstream payment-gateway: TLS handshake failed: x509: certificate has expired or is not yet valid"
+    },
+    {
+      "id": "L-log-web-tls-1020",
+      "kind": "log",
+      "timestamp": "2026-12-18T10:20:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "certificate expired for api.payments.example; HTTPS request aborted"
+    },
+    {
+      "id": "L-log-web-info-1018",
+      "kind": "log",
+      "timestamp": "2026-12-18T10:18:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "info",
+      "message": "DNS resolution succeeded; database connection and redis cache reachable"
+    },
+    {
+      "id": "L-dep-web-1002",
+      "kind": "deployment",
+      "timestamp": "2026-12-18T10:02:00Z",
+      "source": "deploy-record",
+      "service": "web",
+      "version": "web-3.6.2",
+      "previous_version": "web-3.6.1",
+      "change_type": "routine_release",
+      "artifact": "web-3.6.2.tar.gz",
+      "artifact_format": "tar.gz",
+      "artifact_layout": "server.js",
+      "entrypoint": "node server.js",
+      "start_command": "node server.js",
+      "result": "deployed",
+      "notes": "应用发布，未更新随镜像内置的 CA 信任包。"
+    },
+    {
+      "id": "L-met-web-err-1020",
+      "kind": "metric",
+      "timestamp": "2026-12-18T10:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "error_rate",
+      "value": 0.47,
+      "unit": "ratio"
+    },
+    {
+      "id": "L-met-web-cpu-1020",
+      "kind": "metric",
+      "timestamp": "2026-12-18T10:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "cpu_usage_ratio",
+      "value": 0.27,
+      "unit": "ratio"
+    },
+    {
+      "id": "L-met-web-mem-1020",
+      "kind": "metric",
+      "timestamp": "2026-12-18T10:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "memory_usage_mb",
+      "value": 390,
+      "unit": "MB"
+    },
+    {
+      "id": "L-met-web-latency-1020",
+      "kind": "metric",
+      "timestamp": "2026-12-18T10:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "request_latency_ms",
+      "value": 520,
+      "unit": "ms"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "scenario_id": "X",
+  "expected_verdict": "confirmed",
+  "fault_type": "cache_unavailable",
+  "split": "holdout",
+  "expected_root_cause": "web 访问 redis-cache 时认证失败（NOAUTH），缓存不可用。",
+  "required_evidence_ids": ["X-log-web-redis-1019", "X-met-web-cachemiss-1020"],
+  "root_cause_keyword_groups": [
+    ["redis", "缓存", "cache"],
+    ["认证", "noauth", "authentication", "权限"],
+    ["失败", "unavailable", "不可用"]
+  ]
+}

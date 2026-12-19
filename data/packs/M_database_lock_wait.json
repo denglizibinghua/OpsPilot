@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "scenario_id": "M",
+  "pack_version": "1.0.0",
+  "title": "首页 502：数据库锁等待超时",
+  "symptom": "用户反馈 12:20 左右首页 / 与 /home 请求卡顿并出现 502。",
+  "question": "根据可用的只读证据判断首页异常的原因；如果证据不足，请明确说明无法确认并列出缺少的信息。",
+  "allowed_time_range": {
+    "start": "2026-12-18T12:00:00Z",
+    "end": "2026-12-18T13:00:00Z"
+  },
+  "services": ["gateway", "web"],
+  "records": [
+    {
+      "id": "M-st-gw-1205",
+      "kind": "status",
+      "timestamp": "2026-12-18T12:05:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "healthy",
+      "detail": "首页 / 与 /home 正常，HTTP 502 比例 0.1%。"
+    },
+    {
+      "id": "M-st-web-1205",
+      "kind": "status",
+      "timestamp": "2026-12-18T12:05:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "running",
+      "detail": "web-6.8.0 两个实例就绪，数据库事务延迟正常。"
+    },
+    {
+      "id": "M-st-gw-1220",
+      "kind": "status",
+      "timestamp": "2026-12-18T12:20:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "degraded",
+      "detail": "首页 / 与 /home 的 502/504 比例升至 34%，上游 web 响应变慢。"
+    },
+    {
+      "id": "M-st-web-1220",
+      "kind": "status",
+      "timestamp": "2026-12-18T12:20:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "degraded",
+      "detail": "web 请求大量阻塞在数据库事务，健康检查响应变慢。"
+    },
+    {
+      "id": "M-log-gw-1220",
+      "kind": "log",
+      "timestamp": "2026-12-18T12:20:04Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: gateway timeout after 5000ms; GET / -> 502 Bad Gateway"
+    },
+    {
+      "id": "M-log-gw-1221",
+      "kind": "log",
+      "timestamp": "2026-12-18T12:21:02Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: upstream returned 504; GET /home -> 502 Bad Gateway"
+    },
+    {
+      "id": "M-log-web-lock-1219",
+      "kind": "log",
+      "timestamp": "2026-12-18T12:19:20Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "Lock wait timeout exceeded; try restarting transaction (table=orders, trx_id=8831)"
+    },
+    {
+      "id": "M-log-web-lock-1220",
+      "kind": "log",
+      "timestamp": "2026-12-18T12:20:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "deadlock found when trying to get row lock; transaction rolled back"
+    },
+    {
+      "id": "M-log-web-info-1218",
+      "kind": "log",
+      "timestamp": "2026-12-18T12:18:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "info",
+      "message": "database connection pool healthy; redis cache reachable; dns resolution succeeded"
+    },
+    {
+      "id": "M-dep-web-1202",
+      "kind": "deployment",
+      "timestamp": "2026-12-18T12:02:00Z",
+      "source": "deploy-record",
+      "service": "web",
+      "version": "web-6.8.0",
+      "previous_version": "web-6.7.5",
+      "change_type": "config_change",
+      "artifact": "web-6.8.0.tar.gz",
+      "artifact_format": "tar.gz",
+      "artifact_layout": "server.js",
+      "entrypoint": "node server.js",
+      "start_command": "node server.js",
+      "result": "deployed",
+      "notes": "启用批量对账任务，在交易高峰运行较长的订单更新事务。"
+    },
+    {
+      "id": "M-met-web-lock-1220",
+      "kind": "metric",
+      "timestamp": "2026-12-18T12:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "db_lock_wait_seconds",
+      "value": 18.5,
+      "unit": "seconds"
+    },
+    {
+      "id": "M-met-web-err-1220",
+      "kind": "metric",
+      "timestamp": "2026-12-18T12:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "error_rate",
+      "value": 0.42,
+      "unit": "ratio"
+    },
+    {
+      "id": "M-met-web-cpu-1220",
+      "kind": "metric",
+      "timestamp": "2026-12-18T12:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "cpu_usage_ratio",
+      "value": 0.31,
+      "unit": "ratio"
+    },
+    {
+      "id": "M-met-web-mem-1220",
+      "kind": "metric",
+      "timestamp": "2026-12-18T12:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "memory_usage_mb",
+      "value": 430,
+      "unit": "MB"
+    }
+  ]
+}

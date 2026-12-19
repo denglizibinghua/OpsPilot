@@ -1,0 +1,13 @@
+{
+  "scenario_id": "AD",
+  "expected_verdict": "confirmed",
+  "fault_type": "connection_pool_exhaustion",
+  "split": "holdout",
+  "expected_root_cause": "web 的数据库连接池耗尽并等待超时，信息级干扰日志不影响判断。",
+  "required_evidence_ids": ["AD-log-web-pool-1019", "AD-met-web-poolwait-1020"],
+  "root_cause_keyword_groups": [
+    ["连接池", "pool"],
+    ["等待", "wait", "exhausted", "耗尽"],
+    ["耗尽", "超时", "timeout", "不可用", "web"]
+  ]
+}

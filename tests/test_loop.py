@@ -188,8 +188,8 @@ def test_model_context_excludes_ground_truth_and_future_observations(pack_a):
             "get_resource_metrics",
             "get_deployment_history",
         }
-        assert context["remaining_tool_calls"] == max(0, 6 - index)
-    assert contexts[-1]["remaining_tool_calls"] == 1
+        assert context["remaining_tool_calls"] == max(0, 8 - index)
+    assert contexts[-1]["remaining_tool_calls"] == 3
 
 
 def test_observation_changes_next_check_for_healthy_backend(

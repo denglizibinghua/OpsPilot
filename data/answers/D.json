@@ -1,6 +1,8 @@
 {
   "scenario_id": "D",
   "expected_verdict": "confirmed",
+  "fault_type": "database_unavailable",
+  "split": "dev",
   "expected_root_cause": "web 连接数据库 mysql-primary 被拒绝。",
   "required_evidence_ids": ["D-log-web-db-1019", "D-st-web-1020"],
   "root_cause_keyword_groups": [

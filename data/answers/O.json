@@ -1,0 +1,13 @@
+{
+  "scenario_id": "O",
+  "expected_verdict": "confirmed",
+  "fault_type": "configuration_error",
+  "split": "dev",
+  "expected_root_cause": "web 的运行配置无效（超时配置为 0），配置校验失败导致请求错误。",
+  "required_evidence_ids": ["O-log-web-config-1619", "O-met-web-err-1620"],
+  "root_cause_keyword_groups": [
+    ["配置", "config"],
+    ["无效", "错误", "报错", "失败", "非法", "validation", "invalid", "failed"],
+    ["web", "启动", "feature"]
+  ]
+}

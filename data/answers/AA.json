@@ -1,0 +1,20 @@
+{
+  "scenario_id": "AA",
+  "expected_verdict": "no_fault",
+  "fault_type": "normal_control",
+  "split": "holdout",
+  "expected_summary": "故障时段 gateway 与 web 状态均健康，资源指标（含延迟）、日志和发布记录正常。",
+  "required_evidence_ids": [
+    "AA-st-gw-1605",
+    "AA-st-web-1605",
+    "AA-met-web-err-1620",
+    "AA-met-web-latency-1620"
+  ],
+  "no_fault_keyword_groups": [
+    ["未发现", "没有发现"],
+    ["健康", "正常"],
+    ["gateway"],
+    ["web"],
+    ["延迟", "latency"]
+  ]
+}

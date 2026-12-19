@@ -1,6 +1,8 @@
 {
   "scenario_id": "F",
   "expected_verdict": "confirmed",
+  "fault_type": "upstream_timeout",
+  "split": "dev",
   "expected_root_cause": "web 调用上游 payments-api 超时（3000ms）。",
   "required_evidence_ids": ["F-log-web-timeout-0919", "F-st-web-0920"],
   "root_cause_keyword_groups": [

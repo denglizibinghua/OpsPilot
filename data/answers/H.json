@@ -1,12 +1,20 @@
 {
   "scenario_id": "H",
   "expected_verdict": "no_fault",
+  "fault_type": "normal_control",
+  "split": "dev",
   "expected_summary": "故障时段 gateway 与 web 状态均健康，资源指标、日志和发布记录均正常。",
-  "required_evidence_ids": ["H-st-gw-1505", "H-st-web-1505", "H-met-web-err-1520"],
+  "required_evidence_ids": [
+    "H-st-gw-1505",
+    "H-st-web-1505",
+    "H-met-web-err-1520",
+    "H-met-web-latency-1520"
+  ],
   "no_fault_keyword_groups": [
     ["未发现", "没有发现"],
     ["健康", "正常"],
     ["gateway"],
-    ["web"]
+    ["web"],
+    ["延迟", "latency"]
   ]
 }

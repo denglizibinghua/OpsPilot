@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "scenario_id": "U",
+  "pack_version": "1.0.0",
+  "title": "首页 502：异步任务占满线程池",
+  "symptom": "用户反馈 16:20 左右首页 / 与 /home 间歇性返回 502/503。",
+  "question": "根据可用的只读证据判断首页异常的原因；如果证据不足，请明确说明无法确认并列出缺少的信息。",
+  "allowed_time_range": {
+    "start": "2026-12-19T16:00:00Z",
+    "end": "2026-12-19T17:00:00Z"
+  },
+  "services": ["gateway", "web"],
+  "records": [
+    {
+      "id": "U-st-gw-1605",
+      "kind": "status",
+      "timestamp": "2026-12-19T16:05:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "healthy",
+      "detail": "首页 / 与 /home 正常，HTTP 502 比例 0.1%。"
+    },
+    {
+      "id": "U-st-web-1605",
+      "kind": "status",
+      "timestamp": "2026-12-19T16:05:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "running",
+      "detail": "web-11.0.3 两个实例就绪，线程池队列为空。"
+    },
+    {
+      "id": "U-st-gw-1620",
+      "kind": "status",
+      "timestamp": "2026-12-19T16:20:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "degraded",
+      "detail": "首页 / 与 /home 的 502/503 比例升至 35%，失败请求集中在上游 web。"
+    },
+    {
+      "id": "U-st-web-1620",
+      "kind": "status",
+      "timestamp": "2026-12-19T16:20:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "degraded",
+      "detail": "web 工作线程被异步任务占满，新请求被拒绝。"
+    },
+    {
+      "id": "U-log-gw-1620",
+      "kind": "log",
+      "timestamp": "2026-12-19T16:20:04Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: upstream returned 503; GET / -> 502 Bad Gateway"
+    },
+    {
+      "id": "U-log-gw-1621",
+      "kind": "log",
+      "timestamp": "2026-12-19T16:21:02Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: upstream returned 500; GET /home -> 502 Bad Gateway"
+    },
+    {
+      "id": "U-log-web-thread-1619",
+      "kind": "log",
+      "timestamp": "2026-12-19T16:19:20Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "worker thread pool exhausted: active=48 queue=200 waiting=64"
+    },
+    {
+      "id": "U-log-web-thread-1620",
+      "kind": "log",
+      "timestamp": "2026-12-19T16:20:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "RejectedExecutionException: Task rejected from thread pool; queue full"
+    },
+    {
+      "id": "U-log-web-info-1618",
+      "kind": "log",
+      "timestamp": "2026-12-19T16:18:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "info",
+      "message": "connection pool wait_ratio=0.05; redis cache reachable; database healthy"
+    },
+    {
+      "id": "U-dep-web-1602",
+      "kind": "deployment",
+      "timestamp": "2026-12-19T16:02:00Z",
+      "source": "deploy-record",
+      "service": "web",
+      "version": "web-11.0.3",
+      "previous_version": "web-11.0.2",
+      "change_type": "routine_release",
+      "artifact": "web-11.0.3.tar.gz",
+      "artifact_format": "tar.gz",
+      "artifact_layout": "server.js",
+      "entrypoint": "node server.js",
+      "start_command": "node server.js",
+      "result": "deployed",
+      "notes": "新增异步图片压缩任务，未限制并发数。"
+    },
+    {
+      "id": "U-met-web-thread-1620",
+      "kind": "metric",
+      "timestamp": "2026-12-19T16:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "thread_pool_active_ratio",
+      "value": 0.96,
+      "unit": "ratio"
+    },
+    {
+      "id": "U-met-web-err-1620",
+      "kind": "metric",
+      "timestamp": "2026-12-19T16:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "error_rate",
+      "value": 0.46,
+      "unit": "ratio"
+    },
+    {
+      "id": "U-met-web-cpu-1620",
+      "kind": "metric",
+      "timestamp": "2026-12-19T16:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "cpu_usage_ratio",
+      "value": 0.69,
+      "unit": "ratio"
+    },
+    {
+      "id": "U-met-web-mem-1620",
+      "kind": "metric",
+      "timestamp": "2026-12-19T16:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "memory_usage_mb",
+      "value": 510,
+      "unit": "MB"
+    }
+  ]
+}

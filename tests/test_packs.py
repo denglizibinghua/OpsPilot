@@ -106,16 +106,9 @@ def test_ground_truth_stays_outside_pack(pack_a, pack_b, answer_a, answer_b):
 
 def test_default_directory_helpers():
     packs = load_packs_from_dir(DEFAULT_PACKS_DIR)
-    assert [pack.scenario_id for pack in packs] == [
-        "A",
-        "B",
-        "C",
-        "D",
-        "E",
-        "F",
-        "G",
-        "H",
-    ]
+    assert [pack.scenario_id for pack in packs] == (
+        list("ABCDEFGHIJKLMNOPQRSTUVWXYZ") + ["AA", "AB", "AC", "AD"]
+    )
     assert find_pack("B", DEFAULT_PACKS_DIR).scenario_id == "B"
     assert find_pack("H", DEFAULT_PACKS_DIR).scenario_id == "H"
     with pytest.raises(PackValidationError):
@@ -124,7 +117,9 @@ def test_default_directory_helpers():
 
 def test_all_packs_and_answers_are_aligned():
     packs = load_packs_from_dir(DEFAULT_PACKS_DIR)
-    assert [pack.scenario_id for pack in packs] == list("ABCDEFGH")
+    assert [pack.scenario_id for pack in packs] == (
+        list("ABCDEFGHIJKLMNOPQRSTUVWXYZ") + ["AA", "AB", "AC", "AD"]
+    )
     all_ids: set[str] = set()
     expected_verdicts = {
         "A": "confirmed",
@@ -135,6 +130,28 @@ def test_all_packs_and_answers_are_aligned():
         "F": "confirmed",
         "G": "confirmed",
         "H": "no_fault",
+        "I": "confirmed",
+        "J": "inconclusive",
+        "K": "confirmed",
+        "L": "confirmed",
+        "M": "confirmed",
+        "N": "confirmed",
+        "O": "confirmed",
+        "P": "confirmed",
+        "Q": "confirmed",
+        "R": "confirmed",
+        "S": "confirmed",
+        "T": "confirmed",
+        "U": "confirmed",
+        "V": "confirmed",
+        "W": "confirmed",
+        "X": "confirmed",
+        "Y": "inconclusive",
+        "Z": "inconclusive",
+        "AA": "no_fault",
+        "AB": "no_fault",
+        "AC": "inconclusive",
+        "AD": "confirmed",
     }
     for pack in packs:
         ids = {record.id for record in pack.records}
@@ -142,8 +159,35 @@ def test_all_packs_and_answers_are_aligned():
         all_ids.update(ids)
         answer = load_answer(pack.scenario_id)
         assert answer["expected_verdict"] == expected_verdicts[pack.scenario_id]
+        assert answer["fault_type"]
+        assert answer["split"] in {"dev", "holdout"}
         for required in answer.get("required_evidence_ids", []):
             assert required in ids
+
+
+def test_new_hard_scenarios_keep_distinct_shapes():
+    i_pack = find_pack("I")
+    i_answer = load_answer("I")
+    assert len(i_pack.records) == 21
+    assert i_answer["fault_type"] == "memory_exhaustion"
+    assert i_answer["required_evidence_ids"] == [
+        "I-log-web-oom-1020",
+        "I-met-web-mem-1020",
+    ]
+
+    j_pack = find_pack("J")
+    j_answer = load_answer("J")
+    assert j_answer["expected_verdict"] == "inconclusive"
+    assert j_answer["fault_type"] == "partial_evidence"
+    assert not any(
+        record.kind == "log" and record.fields["service"] == "web"
+        for record in j_pack.records
+    )
+    assert not any(record.kind == "deployment" for record in j_pack.records)
+    assert any(
+        record.kind == "metric" and record.fields["service"] == "web"
+        for record in j_pack.records
+    )
 
 
 def test_pack_validation_accepts_minimal_valid_data():

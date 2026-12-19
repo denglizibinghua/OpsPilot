@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "scenario_id": "P",
+  "pack_version": "1.0.0",
+  "title": "首页 502：数据库认证失败",
+  "symptom": "用户反馈 18:20 左右首页 / 与 /home 间歇性返回 502。",
+  "question": "根据可用的只读证据判断首页异常的原因；如果证据不足，请明确说明无法确认并列出缺少的信息。",
+  "allowed_time_range": {
+    "start": "2026-12-18T18:00:00Z",
+    "end": "2026-12-18T19:00:00Z"
+  },
+  "services": ["gateway", "web"],
+  "records": [
+    {
+      "id": "P-st-gw-1805",
+      "kind": "status",
+      "timestamp": "2026-12-18T18:05:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "healthy",
+      "detail": "首页 / 与 /home 正常，HTTP 502 比例 0.1%。"
+    },
+    {
+      "id": "P-st-web-1805",
+      "kind": "status",
+      "timestamp": "2026-12-18T18:05:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "running",
+      "detail": "web-4.7.3 两个实例就绪，数据库连接认证正常。"
+    },
+    {
+      "id": "P-st-gw-1820",
+      "kind": "status",
+      "timestamp": "2026-12-18T18:20:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "degraded",
+      "detail": "首页 / 与 /home 的 502 比例升至 35%，失败请求集中在上游 web。"
+    },
+    {
+      "id": "P-st-web-1820",
+      "kind": "status",
+      "timestamp": "2026-12-18T18:20:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "degraded",
+      "detail": "web 无法通过数据库认证，依赖数据库的请求持续失败。"
+    },
+    {
+      "id": "P-log-gw-1820",
+      "kind": "log",
+      "timestamp": "2026-12-18T18:20:04Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: upstream returned 500; GET / -> 502 Bad Gateway"
+    },
+    {
+      "id": "P-log-gw-1821",
+      "kind": "log",
+      "timestamp": "2026-12-18T18:21:02Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: upstream returned 500; GET /home -> 502 Bad Gateway"
+    },
+    {
+      "id": "P-log-web-dbauth-1819",
+      "kind": "log",
+      "timestamp": "2026-12-18T18:19:20Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "mysql-primary connection failed: Access denied for user 'app'@'10.8.0.12' (using password: YES)"
+    },
+    {
+      "id": "P-log-web-dbauth-1820",
+      "kind": "log",
+      "timestamp": "2026-12-18T18:20:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "password authentication failed for user app; database connection rejected"
+    },
+    {
+      "id": "P-log-web-info-1818",
+      "kind": "log",
+      "timestamp": "2026-12-18T18:18:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "info",
+      "message": "database host reachable on port 3306; DNS lookup succeeded; redis cache reachable"
+    },
+    {
+      "id": "P-dep-web-1802",
+      "kind": "deployment",
+      "timestamp": "2026-12-18T18:02:00Z",
+      "source": "deploy-record",
+      "service": "web",
+      "version": "web-4.7.3",
+      "previous_version": "web-4.7.2",
+      "change_type": "routine_release",
+      "artifact": "web-4.7.3.tar.gz",
+      "artifact_format": "tar.gz",
+      "artifact_layout": "server.js",
+      "entrypoint": "node server.js",
+      "start_command": "node server.js",
+      "result": "deployed",
+      "notes": "常规应用发布，数据库密码轮换流程尚未完成。"
+    },
+    {
+      "id": "P-met-web-err-1820",
+      "kind": "metric",
+      "timestamp": "2026-12-18T18:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "error_rate",
+      "value": 0.55,
+      "unit": "ratio"
+    },
+    {
+      "id": "P-met-web-cpu-1820",
+      "kind": "metric",
+      "timestamp": "2026-12-18T18:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "cpu_usage_ratio",
+      "value": 0.24,
+      "unit": "ratio"
+    },
+    {
+      "id": "P-met-web-mem-1820",
+      "kind": "metric",
+      "timestamp": "2026-12-18T18:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "memory_usage_mb",
+      "value": 410,
+      "unit": "MB"
+    }
+  ]
+}

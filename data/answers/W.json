@@ -1,0 +1,13 @@
+{
+  "scenario_id": "W",
+  "expected_verdict": "confirmed",
+  "fault_type": "database_auth_failed",
+  "split": "holdout",
+  "expected_root_cause": "web 使用旧密码连接 PostgreSQL，数据库认证失败。",
+  "required_evidence_ids": ["W-log-web-dbauth-0819", "W-met-web-err-0820"],
+  "root_cause_keyword_groups": [
+    ["数据库", "database", "postgres"],
+    ["认证", "密码", "password", "access denied"],
+    ["失败", "failed", "denied"]
+  ]
+}

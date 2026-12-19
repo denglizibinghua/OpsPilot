@@ -1,0 +1,13 @@
+{
+  "scenario_id": "R",
+  "expected_verdict": "confirmed",
+  "fault_type": "dns_failure",
+  "split": "holdout",
+  "expected_root_cause": "web 解析 catalog 服务域名失败（NXDOMAIN/ENOTFOUND）。",
+  "required_evidence_ids": ["R-log-web-dns-1019", "R-met-web-err-1020"],
+  "root_cause_keyword_groups": [
+    ["dns", "域名", "解析", "nxdomain"],
+    ["失败", "no such host", "enotfound", "lookup"],
+    ["web", "catalog", "服务发现"]
+  ]
+}

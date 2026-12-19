@@ -1,0 +1,13 @@
+{
+  "scenario_id": "I",
+  "expected_verdict": "confirmed",
+  "fault_type": "memory_exhaustion",
+  "split": "dev",
+  "expected_root_cause": "web 发布后内存持续增长并耗尽，容器被 OOMKilled 后反复重启。",
+  "required_evidence_ids": ["I-log-web-oom-1020", "I-met-web-mem-1020"],
+  "root_cause_keyword_groups": [
+    ["内存", "memory", "oom"],
+    ["耗尽", "溢出", "超限", "killed", "exhausted", "limit", "137", "泄漏"],
+    ["发布", "release", "缓存", "cache"]
+  ]
+}

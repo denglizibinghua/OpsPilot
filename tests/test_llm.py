@@ -346,3 +346,36 @@ def test_cli_compare_with_deepseek_provider_via_mock_server(
     assert "100+20=120" in out
     assert "固定流程" in out and "直接材料" in out and "自主工具" in out
     assert "根因命中" in out
+
+
+def test_cli_eval_with_deepseek_provider_via_mock_server(
+    pack_a, monkeypatch, capsys
+):
+    monkeypatch.setenv("DEEPSEEK_API_KEY", FAKE_KEY)
+    offline_agent = run_agent(pack_a, RuleBasedMockModel(), clock=lambda: 0.0)
+    offline_direct = run_direct(pack_a, clock=lambda: 0.0)
+    responses = [_chat_response(offline_direct.model_responses[0])] + [
+        _chat_response(content) for content in offline_agent.model_responses
+    ]
+    with MockDeepSeekServer(responses) as server:
+        code = cli.main(
+            [
+                "eval",
+                "--packs",
+                "A",
+                "--methods",
+                "direct,agent",
+                "--provider",
+                "deepseek",
+                "--base-url",
+                server.url,
+                "--no-save",
+            ]
+        )
+        assert code == 0
+        assert len(server.requests) == 7
+    out = capsys.readouterr().out
+    assert "评测集: 1 个场景（A）" in out
+    assert "API tokens" in out
+    assert "720" in out
+    assert FAKE_KEY not in out

@@ -1,0 +1,13 @@
+{
+  "scenario_id": "L",
+  "expected_verdict": "confirmed",
+  "fault_type": "tls_certificate_expired",
+  "split": "dev",
+  "expected_root_cause": "web 调用依赖时 TLS 证书已过期，握手失败。",
+  "required_evidence_ids": ["L-log-web-tls-1019", "L-met-web-err-1020"],
+  "root_cause_keyword_groups": [
+    ["tls", "证书", "certificate"],
+    ["过期", "expired", "校验失败", "x509"],
+    ["web", "https", "握手"]
+  ]
+}

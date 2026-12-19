@@ -1,0 +1,13 @@
+{
+  "scenario_id": "T",
+  "expected_verdict": "confirmed",
+  "fault_type": "db_lock_wait",
+  "split": "holdout",
+  "expected_root_cause": "订单表事务死锁/锁等待超时，导致 web 请求失败。",
+  "required_evidence_ids": ["T-log-web-lock-1419", "T-met-web-lock-1420"],
+  "root_cause_keyword_groups": [
+    ["锁", "lock"],
+    ["等待", "deadlock", "死锁", "超时"],
+    ["数据库", "事务", "transaction", "订单"]
+  ]
+}

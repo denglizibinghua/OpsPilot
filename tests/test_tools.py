@@ -393,6 +393,36 @@ def test_new_resource_metric_filters(pack_factory, fake_clock):
                 "value": 0.72,
                 "unit": "ratio",
             },
+            {
+                "id": "T-met-latency",
+                "kind": "metric",
+                "timestamp": "2026-01-01T00:10:00Z",
+                "source": "metrics-snapshot",
+                "service": "web",
+                "name": "request_latency_ms",
+                "value": 42,
+                "unit": "ms",
+            },
+            {
+                "id": "T-met-lock",
+                "kind": "metric",
+                "timestamp": "2026-01-01T00:10:00Z",
+                "source": "metrics-snapshot",
+                "service": "web",
+                "name": "db_lock_wait_seconds",
+                "value": 12.5,
+                "unit": "seconds",
+            },
+            {
+                "id": "T-met-thread",
+                "kind": "metric",
+                "timestamp": "2026-01-01T00:10:00Z",
+                "source": "metrics-snapshot",
+                "service": "web",
+                "name": "thread_pool_active_ratio",
+                "value": 0.96,
+                "unit": "ratio",
+            },
         ]
     )
     executor = ToolExecutor(pack, clock=fake_clock)
@@ -411,3 +441,33 @@ def test_new_resource_metric_filters(pack_factory, fake_clock):
         ),
     )
     assert _ids(pool) == ["T-met-pool"]
+    latency = executor.execute(
+        "get_resource_metrics",
+        _args(
+            "web",
+            "2026-01-01T00:00:00Z",
+            "2026-01-01T01:00:00Z",
+            metric="request_latency_ms",
+        ),
+    )
+    assert _ids(latency) == ["T-met-latency"]
+    lock = executor.execute(
+        "get_resource_metrics",
+        _args(
+            "web",
+            "2026-01-01T00:00:00Z",
+            "2026-01-01T01:00:00Z",
+            metric="db_lock_wait_seconds",
+        ),
+    )
+    assert _ids(lock) == ["T-met-lock"]
+    thread = executor.execute(
+        "get_resource_metrics",
+        _args(
+            "web",
+            "2026-01-01T00:00:00Z",
+            "2026-01-01T01:00:00Z",
+            metric="thread_pool_active_ratio",
+        ),
+    )
+    assert _ids(thread) == ["T-met-thread"]

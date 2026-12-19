@@ -226,6 +226,26 @@
       "name": "disk_usage_ratio",
       "value": 0.46,
       "unit": "ratio"
+    },
+    {
+      "id": "H-met-web-latency-1520",
+      "kind": "metric",
+      "timestamp": "2026-12-14T15:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "request_latency_ms",
+      "value": 42,
+      "unit": "ms"
+    },
+    {
+      "id": "H-met-web-latency-1550",
+      "kind": "metric",
+      "timestamp": "2026-12-14T15:50:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "request_latency_ms",
+      "value": 39,
+      "unit": "ms"
     }
   ]
 }

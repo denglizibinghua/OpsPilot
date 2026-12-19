@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "scenario_id": "Q",
+  "pack_version": "1.0.0",
+  "title": "首页 502：导出任务内存溢出",
+  "symptom": "用户反馈 08:20 左右首页 / 与 /home 间歇性返回 502。",
+  "question": "根据可用的只读证据判断首页异常的原因；如果证据不足，请明确说明无法确认并列出缺少的信息。",
+  "allowed_time_range": {
+    "start": "2026-12-19T08:00:00Z",
+    "end": "2026-12-19T09:00:00Z"
+  },
+  "services": ["gateway", "web"],
+  "records": [
+    {
+      "id": "Q-st-gw-0805",
+      "kind": "status",
+      "timestamp": "2026-12-19T08:05:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "healthy",
+      "detail": "首页 / 与 /home 正常，HTTP 502 比例 0.1%。"
+    },
+    {
+      "id": "Q-st-web-0805",
+      "kind": "status",
+      "timestamp": "2026-12-19T08:05:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "running",
+      "detail": "web-10.2.0 两个实例就绪，导出任务尚未占满内存。"
+    },
+    {
+      "id": "Q-st-gw-0820",
+      "kind": "status",
+      "timestamp": "2026-12-19T08:20:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "degraded",
+      "detail": "首页 / 与 /home 的 502 比例升至 36%，失败请求集中在上游 web。"
+    },
+    {
+      "id": "Q-st-web-0820",
+      "kind": "status",
+      "timestamp": "2026-12-19T08:20:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "degraded",
+      "detail": "web 容器因内存超限被杀死并重启，当前实例尚未就绪。"
+    },
+    {
+      "id": "Q-log-gw-0820",
+      "kind": "log",
+      "timestamp": "2026-12-19T08:20:04Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: connection refused; GET / -> 502 Bad Gateway"
+    },
+    {
+      "id": "Q-log-gw-0821",
+      "kind": "log",
+      "timestamp": "2026-12-19T08:21:02Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: no healthy upstream endpoints; GET /home -> 502 Bad Gateway"
+    },
+    {
+      "id": "Q-log-web-oom-0819",
+      "kind": "log",
+      "timestamp": "2026-12-19T08:19:20Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "java.lang.OutOfMemoryError: Java heap space after report export batch"
+    },
+    {
+      "id": "Q-log-web-oom-0820",
+      "kind": "log",
+      "timestamp": "2026-12-19T08:20:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "container killed process due to memory limit exceeded (oom-kill, exit code 137)"
+    },
+    {
+      "id": "Q-log-web-info-0818",
+      "kind": "log",
+      "timestamp": "2026-12-19T08:18:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "info",
+      "message": "redis cache reachable; database connection pool healthy; disk usage 45%"
+    },
+    {
+      "id": "Q-dep-web-0802",
+      "kind": "deployment",
+      "timestamp": "2026-12-19T08:02:00Z",
+      "source": "deploy-record",
+      "service": "web",
+      "version": "web-10.2.0",
+      "previous_version": "web-10.1.4",
+      "change_type": "release",
+      "artifact": "web-10.2.0.tar.gz",
+      "artifact_format": "tar.gz",
+      "artifact_layout": "server.js",
+      "entrypoint": "node server.js",
+      "start_command": "node server.js",
+      "result": "deployed",
+      "notes": "导出任务改为一次性在内存聚合全部历史数据。"
+    },
+    {
+      "id": "Q-met-web-mem-0820",
+      "kind": "metric",
+      "timestamp": "2026-12-19T08:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "memory_usage_mb",
+      "value": 1925,
+      "unit": "MB"
+    },
+    {
+      "id": "Q-met-web-restart-0820",
+      "kind": "metric",
+      "timestamp": "2026-12-19T08:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "restart_count",
+      "value": 5,
+      "unit": "count"
+    },
+    {
+      "id": "Q-met-web-err-0820",
+      "kind": "metric",
+      "timestamp": "2026-12-19T08:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "error_rate",
+      "value": 0.39,
+      "unit": "ratio"
+    },
+    {
+      "id": "Q-met-web-latency-0820",
+      "kind": "metric",
+      "timestamp": "2026-12-19T08:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "request_latency_ms",
+      "value": 3100,
+      "unit": "ms"
+    }
+  ]
+}

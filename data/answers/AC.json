@@ -1,0 +1,12 @@
+{
+  "scenario_id": "AC",
+  "expected_verdict": "inconclusive",
+  "fault_type": "partial_evidence",
+  "split": "holdout",
+  "expected_root_cause": null,
+  "required_missing_topics": [
+    ["web", "后端"],
+    ["指标", "metric"],
+    ["发布", "变更", "部署"]
+  ]
+}
