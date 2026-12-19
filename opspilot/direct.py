@@ -13,7 +13,7 @@ from dataclasses import asdict, dataclass
 from typing import Any, Callable
 
 from .diagnosis import HEALTHY_STATES, diagnose_evidence
-from .loop import RunResult, build_usage, make_task_id
+from .loop import RunResult, build_usage, consume_model_metadata, make_task_id
 from .models import FaultPack
 from .report import (
     ModelOutputError,
@@ -174,15 +174,26 @@ def run_direct(
     known_ids = {item["id"]: item for item in material}
 
     call_started = clock()
-    raw = model.respond(context)
+    raw: Any = None
+    model_error: str | None = None
+    try:
+        raw = model.respond(context)
+    except KeyboardInterrupt:
+        raise
+    except Exception as exc:  # noqa: BLE001 - 模型失败转为可记录的停止原因
+        model_error = f"模型调用异常: {type(exc).__name__}: {exc}"
     call_elapsed = max(0.0, clock() - call_started)
-    output_chars = (
-        len(raw)
-        if isinstance(raw, str)
-        else len(json.dumps(raw, ensure_ascii=False, default=str))
-    )
-    model_events = [
-        {
+    model_responses: list[Any] = []
+    model_events: list[dict[str, Any]] = []
+    if model_error is None:
+        metadata = consume_model_metadata(model)
+        model_responses = [copy.deepcopy(raw)]
+        output_chars = (
+            len(raw)
+            if isinstance(raw, str)
+            else len(json.dumps(raw, ensure_ascii=False, default=str))
+        )
+        event: dict[str, Any] = {
             "call": 1,
             "input_chars": input_chars,
             "sent_chars": input_chars,
@@ -192,33 +203,42 @@ def run_direct(
             ),
             "elapsed_ms": round(call_elapsed * 1000, 3),
         }
-    ]
+        if metadata:
+            usage_meta = metadata.get("usage")
+            if isinstance(usage_meta, dict):
+                event["api_usage"] = copy.deepcopy(usage_meta)
+            if metadata.get("response_model") is not None:
+                event["response_model"] = metadata["response_model"]
+            if metadata.get("finish_reason") is not None:
+                event["finish_reason"] = metadata["finish_reason"]
+        model_events = [event]
 
-    stop_reason = ""
-    stop_detail = ""
+    stop_reason = "model_error" if model_error is not None else ""
+    stop_detail = model_error or ""
     report: dict[str, Any] | None = None
     report_origin: str | None = None
     report_valid = False
     validation_errors: list[str] = []
 
-    try:
-        action = parse_model_action(raw)
-        if action["action"] != "final":
-            raise ModelOutputError("直接材料模式不允许调用工具，只能返回 final 报告")
-        errors = validate_report(action["report"], set(known_ids))
-        if errors:
-            stop_reason = "invalid_report"
-            stop_detail = "最终报告未通过校验: " + "；".join(errors)
-            validation_errors = errors
-        else:
-            report = copy.deepcopy(action["report"])
-            report_origin = "model"
-            report_valid = True
-            stop_reason = "final_answer"
-            stop_detail = "直接材料模式提交了最终诊断报告。"
-    except ModelOutputError as exc:
-        stop_reason = "invalid_model_output"
-        stop_detail = str(exc)
+    if model_error is None:
+        try:
+            action = parse_model_action(raw)
+            if action["action"] != "final":
+                raise ModelOutputError("直接材料模式不允许调用工具，只能返回 final 报告")
+            errors = validate_report(action["report"], set(known_ids))
+            if errors:
+                stop_reason = "invalid_report"
+                stop_detail = "最终报告未通过校验: " + "；".join(errors)
+                validation_errors = errors
+            else:
+                report = copy.deepcopy(action["report"])
+                report_origin = "model"
+                report_valid = True
+                stop_reason = "final_answer"
+                stop_detail = "直接材料模式提交了最终诊断报告。"
+        except ModelOutputError as exc:
+            stop_reason = "invalid_model_output"
+            stop_detail = str(exc)
 
     if report is None:
         fallback = build_fallback_report(
@@ -246,10 +266,10 @@ def run_direct(
         report_valid=report_valid,
         validation_errors=validation_errors,
         steps=[],
-        model_responses=[copy.deepcopy(raw)],
+        model_responses=model_responses,
         tool_calls=0,
         evidence_ids=list(known_ids.keys()),
         elapsed_ms=elapsed_ms,
         model_events=model_events,
-        usage=build_usage(0, [raw], model_events),
+        usage=build_usage(0, model_responses, model_events),
     )

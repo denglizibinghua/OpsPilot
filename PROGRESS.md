@@ -1,5 +1,50 @@
 # OpsPilot 项目进度
 
+## 2026-12-19 · 接入可选的 DeepSeek 真实模型适配器并完成真实 API 验证
+
+### 环境与凭据检查
+
+- 检查进程和用户环境变量名：`DEEPSEEK_API_KEY` 存在（进程和用户级都有，长度 35）；只检查了变量名和长度，没有把密钥值写入文件、日志、回放或本文档。另检查到 `CONTEXT7_API_KEY`、`RIOT_API_KEY` 等其他变量，未使用。
+- 只读查询 `GET https://api.deepseek.com/models` 返回 HTTP 200，当前可用模型为 `deepseek-flash`、`deepseek-v4-pro`。
+- 按官方 Chat Completions 文档核对请求字段（2026-12-19 可访问的 `api-docs.deepseek.com`）：`POST /chat/completions`、`response_format={"type":"json_object"}`、`thinking={"type":"disabled"}`、`temperature`、`max_tokens`；响应包含 `choices[0].message.content` 与 `usage.prompt_tokens/completion_tokens/total_tokens/prompt_cache_hit_tokens`。
+- `.venv` 仍只有 pytest 9.2.0；DeepSeek 适配器只用标准库 `urllib`，没有新增第三方依赖。
+
+### 已实现
+
+- **`opspilot/llm.py`**：`DeepSeekConfig` / `DeepSeekChatModel` / `DeepSeekConfigError` / `DeepSeekAPIError`。
+  - 密钥只从 `DEEPSEEK_API_KEY`（或配置的 `api_key_env`）在运行时读取；`__repr__` 不包含密钥；错误信息会把密钥替换为 `[REDACTED]`。
+  - 区分工具循环系统提示和“直接材料”系统提示，强制输出合法 JSON；用户消息是上下文 JSON，`response_format={"type":"json_object"}`，关闭思考模式，默认 `deepseek-flash`、`timeout_s=60`、`max_tokens=2048`、`temperature=0`。
+  - HTTP 429/5xx/网络错误有限重试（默认 1 次），400/401 等不重试；支持 `DEEPSEEK_BASE_URL`、`DEEPSEEK_MODEL` 和测试用 `base_url`。
+  - 每次成功响应记录 `usage`、实际 `model`、`finish_reason` 元数据，由循环/直接材料写入 `model_events[].api_usage` 等字段。
+- **用量统计**：`loop.build_usage` 和评测 `usage` 在原有字符估算之外增加 `api_prompt_tokens`、`api_completion_tokens`、`api_total_tokens`、`api_calls`、`token_source`（`api` 或 `estimated`）；离线模型输出不变、测试不访问网络。
+- **CLI**：`run` / `direct` / `compare` / `resume` 支持 `--provider offline|deepseek`、`--model`、`--base-url`、`--api-timeout`、`--max-tokens`；`run --provider deepseek` 的默认总耗时预算为 180 秒（离线仍为 10 秒，原任务 ID/输出不变）；有真实 API 用量时额外打印 `API 用量: 调用=... | prompt_tokens=... | completion_tokens=... | total_tokens=...`；`compare` 表格新增 `API tokens` 列（prompt+completion=total，离线为 `-`）。
+- **回放/隔离**：模型事件只保存 API usage、模型名等公开元数据，不保存密钥；已保存的真实模型轨迹可以用 `replay` 离线核对，不需要再次调用 API。`.gitignore` 增加 `.env`、`.env.*`（保留 `.env.example`）。
+- **测试**：新增 `tests/test_llm.py`，用本地 `ThreadingHTTPServer` 模拟 DeepSeek，覆盖请求形状、鉴权头、JSON 模式、系统提示分流、缺密钥报错、503 重试、401 脱敏、Agent 循环真实 usage 汇总、直接材料 usage、CLI `run`/`compare` 接入模拟服务器、真实轨迹离线回放；全部测试不调用真实 API。总计 **180 passed**。
+
+### 真实 DeepSeek API 验证结果（`deepseek-flash`）
+
+| 命令/场景 | 结果 | 工具调用 | API 调用 | 真实 tokens（prompt+completion=total） |
+|---|---|---:|---:|---:|
+| `run --pack A --provider deepseek --no-save`（第一次） | `confirmed`，语义正确，但评测因关键词组漏掉“发布包”判为未命中 | 5 | 6 | 12312+750=13062 |
+| `run --pack A --provider deepseek --no-save`（修正关键词后复跑） | 根因命中、引用有效 | 4 | 5 | 9448+657=10105 |
+| `run --pack B --provider deepseek --no-save` | 正确放弃=是、引用有效；报告列出 web 状态/日志/指标/发布缺失 | 6 | 7 | 13249+897=14146 |
+| `compare --pack A --provider deepseek --no-save` | 固定流程/直接材料/自主工具均根因命中；直接材料与自主工具记录真实 API tokens（直接 2944，自主 10111） | 6 / 0 / 4 | 0 / 1 / 5 | 直接 2127+817=2944；自主 9448+663=10111 |
+| `run --pack C --provider deepseek --no-save` | 根因命中、引用有效（日志写满磁盘），指出 08:02 日志级别改为 debug 是诱因 | 6 | 7 | 15254+891=16145 |
+| `run --pack H --provider deepseek --no-save` | 返回 `inconclusive`（未误报根因，引用有效，但未达到 `no_fault`；主要求正常对照通过=否）；模型认为缺少延迟数据，无法排除偶发变慢 | 6 | 7 | 15036+810=15846 |
+| `run --pack H --provider deepseek --max-steps 8 --no-save` | 仍返回 `inconclusive`（引用有效，模型仍指出缺少延迟/访问日志对比） | 8 | 9 | 20678+1171=21849 |
+
+### 失败与修正
+
+- 真实 A 第一次回答用“发布包/打包格式”等表述，原答案关键词组只包含“产物/制品/artifact”，导致自动评测误判未命中；在 `data/answers/A.json` 的关键词组补充“发布包”“打包”后复跑命中。离线 A 仍通过。
+- 真实 H 暴露判定差异：模型不愿在没有延迟指标的情况下断言“无故障”，选择保守 `inconclusive`。当前评测严格按 `no_fault` 记未通过，但从安全角度没有错误根因断言；已记录为 O3 的评测标准和场景改进项，不修改标准答案掩盖差异。
+- 第一次手工探测 DeepSeek 时因提示过于简略，模型返回了被截断的 JSON（`finish_reason=stop`）；正式适配器使用完整报告 Schema 与 JSON 模式，真实 A/B/C/H 运行均返回可解析 JSON，未出现解析失败。
+
+### 下一步
+
+- 继续 O3：把样本从 8 个扩到 10 个再到 30–50 个，按故障类型统计根因命中率、正确放弃率、错误断言比例、证据支持、工具成功率、平均调用次数、延迟与真实 token 用量，并归因失败。
+- 评估场景 H 是否补充延迟指标或把“无错误但无法排除偶发性能问题”单列为可接受的保守回答；避免简单放宽导致误判。
+- 其他模型提供方、FastAPI/MCP 等接口暂未引入；默认离线与所有自动化测试不依赖密钥或网络。
+
 ## 2026-12-19 · 建立 Git/GitHub 版本管理，完成 O2 离线开发
 
 ### Git 与 GitHub

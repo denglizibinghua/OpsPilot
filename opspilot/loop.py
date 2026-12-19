@@ -93,7 +93,7 @@ def build_usage(
     completion_chars = sum(
         int(event.get("output_chars", 0) or 0) for event in model_events
     )
-    return {
+    usage: dict[str, Any] = {
         "tool_calls": tool_calls,
         "model_calls": len(model_responses),
         "prompt_chars": prompt_chars,
@@ -101,6 +101,45 @@ def build_usage(
         "estimated_tokens": (prompt_chars + completion_chars + 3) // 4,
         "estimate_note": "离线按字符数估算约 4 字符/token，不代表真实模型计费",
     }
+    api_events = [
+        event
+        for event in model_events
+        if isinstance(event.get("api_usage"), dict)
+    ]
+    api_prompt = sum(
+        int(event["api_usage"].get("prompt_tokens", 0) or 0)
+        for event in api_events
+    )
+    api_completion = sum(
+        int(event["api_usage"].get("completion_tokens", 0) or 0)
+        for event in api_events
+    )
+    api_total = sum(
+        int(event["api_usage"].get("total_tokens", 0) or 0)
+        for event in api_events
+    )
+    usage.update(
+        {
+            "api_prompt_tokens": api_prompt,
+            "api_completion_tokens": api_completion,
+            "api_total_tokens": api_total,
+            "api_calls": len(api_events),
+            "token_source": "api" if api_events else "estimated",
+        }
+    )
+    return usage
+
+
+def consume_model_metadata(model: Any) -> dict[str, Any] | None:
+    """取出模型上一次调用附带的元数据（例如真实 API usage）。"""
+    consume = getattr(model, "consume_call_metadata", None)
+    if not callable(consume):
+        return None
+    try:
+        metadata = consume()
+    except Exception:  # noqa: BLE001 - 元数据失败不能影响主流程
+        return None
+    return metadata if isinstance(metadata, dict) else None
 
 
 def _signature(tool: str, arguments: Any) -> str:
@@ -419,21 +458,29 @@ def run_agent(
             stop_detail = f"模型调用异常: {type(exc).__name__}: {exc}"
             break
         call_elapsed = max(0.0, clock() - call_started)
+        metadata = consume_model_metadata(model)
         model_responses.append(copy.deepcopy(raw))
         if isinstance(raw, str):
             output_chars = len(raw)
         else:
             output_chars = len(json.dumps(raw, ensure_ascii=False, default=str))
-        model_events.append(
-            {
-                "call": len(model_events) + 1,
-                "input_chars": stats["raw_chars"],
-                "sent_chars": stats["sent_chars"],
-                "output_chars": output_chars,
-                "compacted": stats["compacted"],
-                "elapsed_ms": round(call_elapsed * 1000, 3),
-            }
-        )
+        event: dict[str, Any] = {
+            "call": len(model_events) + 1,
+            "input_chars": stats["raw_chars"],
+            "sent_chars": stats["sent_chars"],
+            "output_chars": output_chars,
+            "compacted": stats["compacted"],
+            "elapsed_ms": round(call_elapsed * 1000, 3),
+        }
+        if metadata:
+            usage_meta = metadata.get("usage")
+            if isinstance(usage_meta, dict):
+                event["api_usage"] = copy.deepcopy(usage_meta)
+            if metadata.get("response_model") is not None:
+                event["response_model"] = metadata["response_model"]
+            if metadata.get("finish_reason") is not None:
+                event["finish_reason"] = metadata["finish_reason"]
+        model_events.append(event)
 
         if elapsed_s() > config.total_timeout_s:
             stop_reason = "total_timeout"

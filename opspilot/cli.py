@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,7 @@ from .evaluator import (
     load_answer,
 )
 from .loop import LoopConfig, resume_agent, run_agent
+from .llm import DeepSeekChatModel, DeepSeekConfig
 from .mock_model import RuleBasedMockModel
 from .packs import (
     DEFAULT_ANSWERS_DIR,
@@ -88,6 +90,15 @@ def _print_run_output(
     print(f"场景 {scenario_id} | {pack_title}")
     print(render_report_text(run_data["report"]))
     print(_format_evaluation(evaluation))
+    usage = run_data.get("usage") or {}
+    if int(usage.get("api_calls", 0) or 0) > 0:
+        print(
+            "API 用量: "
+            f"调用={usage.get('api_calls')} | "
+            f"prompt_tokens={usage.get('api_prompt_tokens')} | "
+            f"completion_tokens={usage.get('api_completion_tokens')} | "
+            f"total_tokens={usage.get('api_total_tokens')}"
+        )
     print(f"停止原因: {run_data['stop_reason']} ({run_data['stop_detail']})")
     print(f"工具调用: {run_data['tool_calls']}")
     if saved_path is not None:
@@ -110,6 +121,59 @@ def _add_common(parser: argparse.ArgumentParser) -> None:
         default=str(DEFAULT_RUNS_DIR),
         help="回放记录目录（默认 runs）",
     )
+
+
+def _add_provider_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--provider",
+        choices=("offline", "deepseek"),
+        default="offline",
+        help="模型提供方：offline 离线模拟（默认）或 deepseek 真实 API",
+    )
+    parser.add_argument(
+        "--model",
+        default=None,
+        help="DeepSeek 模型名（默认读取 DEEPSEEK_MODEL 或 deepseek-flash）",
+    )
+    parser.add_argument(
+        "--api-timeout",
+        type=float,
+        default=60.0,
+        help="DeepSeek 单次 HTTP 请求超时秒数（默认 60）",
+    )
+    parser.add_argument(
+        "--max-tokens",
+        type=int,
+        default=2048,
+        help="DeepSeek 单次响应 max_tokens（默认 2048）",
+    )
+    parser.add_argument(
+        "--base-url",
+        default=None,
+        help="DeepSeek API 基地址（默认读取 DEEPSEEK_BASE_URL 或官方地址）",
+    )
+
+
+def _build_provider_model(args: argparse.Namespace):
+    if getattr(args, "provider", "offline") != "deepseek":
+        return None
+    base_url = (
+        getattr(args, "base_url", None)
+        or os.environ.get("DEEPSEEK_BASE_URL")
+        or "https://api.deepseek.com"
+    )
+    model_name = (
+        getattr(args, "model", None)
+        or os.environ.get("DEEPSEEK_MODEL")
+        or "deepseek-flash"
+    )
+    config = DeepSeekConfig(
+        model=model_name,
+        base_url=base_url,
+        timeout_s=args.api_timeout,
+        max_tokens=args.max_tokens,
+    )
+    return DeepSeekChatModel(config)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -141,7 +205,12 @@ def build_parser() -> argparse.ArgumentParser:
         )
         if name == "run":
             sub.add_argument("--max-steps", type=int, default=6)
-            sub.add_argument("--total-timeout", type=float, default=10.0)
+            sub.add_argument(
+                "--total-timeout",
+                type=float,
+                default=None,
+                help="总耗时预算秒数（离线默认 10；DeepSeek 默认 180）",
+            )
             sub.add_argument("--call-timeout", type=float, default=2.0)
             sub.add_argument("--max-retries", type=int, default=1)
             sub.add_argument(
@@ -151,6 +220,8 @@ def build_parser() -> argparse.ArgumentParser:
             )
         if name == "direct":
             sub.add_argument("--material-max-chars", type=int, default=12000)
+        if name in {"run", "direct"}:
+            _add_provider_args(sub)
 
     compare_parser = subparsers.add_parser(
         "compare", help="对比固定流程、直接材料和自主工具三种方法"
@@ -158,6 +229,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_common(compare_parser)
     compare_parser.add_argument("--pack", required=True, help="场景 ID")
     compare_parser.add_argument("--material-max-chars", type=int, default=12000)
+    _add_provider_args(compare_parser)
     compare_parser.add_argument(
         "--no-save", action="store_true", help="不写方法对比记录"
     )
@@ -168,6 +240,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_common(resume_parser)
     resume_parser.add_argument("--checkpoint", required=True, help="检查点 JSON 文件")
     resume_parser.add_argument("--no-save", action="store_true")
+    _add_provider_args(resume_parser)
 
     followup_parser = subparsers.add_parser(
         "followup", help="基于已有运行记录进行多轮追问"
@@ -233,9 +306,10 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         if args.command == "resume":
+            model = _build_provider_model(args) or RuleBasedMockModel()
             result = resume_agent(
                 args.checkpoint,
-                RuleBasedMockModel(),
+                model,
                 packs_dir=args.packs_dir,
             )
             pack = find_pack(result.scenario_id, args.packs_dir)
@@ -252,12 +326,18 @@ def main(argv: list[str] | None = None) -> int:
         answer = load_answer(args.pack, args.answers_dir)
 
         if args.command == "compare":
+            provider_is_deepseek = args.provider == "deepseek"
             ledger = compare_methods(
                 pack,
                 answer,
+                agent_config=LoopConfig(
+                    total_timeout_s=180.0 if provider_is_deepseek else 10.0
+                ),
                 direct_config=DirectConfig(
                     material_max_chars=args.material_max_chars
                 ),
+                agent_model=_build_provider_model(args),
+                direct_model=_build_provider_model(args),
             )
             print(format_compare_table(ledger))
             if not args.no_save:
@@ -277,17 +357,24 @@ def main(argv: list[str] | None = None) -> int:
             result = run_direct(
                 pack,
                 config=DirectConfig(material_max_chars=args.material_max_chars),
+                model=_build_provider_model(args),
             )
         else:
+            provider_is_deepseek = args.provider == "deepseek"
+            total_timeout = (
+                args.total_timeout
+                if args.total_timeout is not None
+                else (180.0 if provider_is_deepseek else 10.0)
+            )
             config = LoopConfig(
                 max_steps=args.max_steps,
-                total_timeout_s=args.total_timeout,
+                total_timeout_s=total_timeout,
                 call_timeout_s=args.call_timeout,
                 max_retries=args.max_retries,
             )
             result = run_agent(
                 pack,
-                RuleBasedMockModel(),
+                _build_provider_model(args) or RuleBasedMockModel(),
                 config,
                 checkpoint_path=args.checkpoint,
             )

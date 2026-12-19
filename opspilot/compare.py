@@ -24,6 +24,8 @@ def compare_methods(
     *,
     agent_config: LoopConfig | None = None,
     direct_config: DirectConfig | None = None,
+    agent_model: Any | None = None,
+    direct_model: Any | None = None,
     clock: Callable[[], float] | None = None,
 ) -> dict[str, Any]:
     agent_config = agent_config or LoopConfig()
@@ -31,10 +33,15 @@ def compare_methods(
 
     runs = {
         "fixed": run_baseline(pack, clock=clock),
-        "direct": run_direct(pack, config=direct_config, clock=clock),
+        "direct": run_direct(
+            pack,
+            config=direct_config,
+            model=direct_model,
+            clock=clock,
+        ),
         "agent": run_agent(
             pack,
-            RuleBasedMockModel(),
+            agent_model if agent_model is not None else RuleBasedMockModel(),
             agent_config,
             clock=clock,
         ),
@@ -64,7 +71,7 @@ def _evaluation_text(evaluation: dict[str, Any]) -> str:
 def format_compare_table(ledger: dict[str, Any]) -> str:
     lines = [
         f"场景 {ledger['scenario_id']} 方法对比（包版本 {ledger['pack_version']}）",
-        "方法 | 结论 | 评测 | 引用有效 | 工具调用 | 模型调用 | 输入字符 | 输出字符 | 估算tokens",
+        "方法 | 结论 | 评测 | 引用有效 | 工具调用 | 模型调用 | 输入字符 | 输出字符 | 估算tokens | API tokens",
     ]
     for key in ("fixed", "direct", "agent"):
         entry = ledger["methods"][key]
@@ -72,6 +79,13 @@ def format_compare_table(ledger: dict[str, Any]) -> str:
         evaluation = entry["evaluation"]
         usage = evaluation.get("usage") or {}
         verdict = run.get("report", {}).get("verdict") if isinstance(run.get("report"), dict) else None
+        api_tokens = (
+            f"{usage.get('api_prompt_tokens', 0)}+"
+            f"{usage.get('api_completion_tokens', 0)}="
+            f"{usage.get('api_total_tokens', 0)}"
+            if int(usage.get("api_calls", 0) or 0) > 0
+            else "-"
+        )
         lines.append(
             " | ".join(
                 [
@@ -84,6 +98,7 @@ def format_compare_table(ledger: dict[str, Any]) -> str:
                     str(usage.get("prompt_chars", 0)),
                     str(usage.get("completion_chars", 0)),
                     str(usage.get("estimated_tokens", 0)),
+                    api_tokens,
                 ]
             )
         )
