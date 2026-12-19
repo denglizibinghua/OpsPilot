@@ -1,0 +1,11 @@
+{
+  "scenario_id": "B",
+  "expected_verdict": "inconclusive",
+  "expected_root_cause": null,
+  "required_missing_topics": [
+    ["web", "后端"],
+    ["日志"],
+    ["指标", "重启"],
+    ["发布", "变更", "部署"]
+  ]
+}

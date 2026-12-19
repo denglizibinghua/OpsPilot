@@ -1,0 +1,11 @@
+{
+  "scenario_id": "A",
+  "expected_verdict": "confirmed",
+  "expected_root_cause": "发布构建产物入口与启动命令不匹配：web-2.4.0.zip 解压后入口在 dist/server.js，而启动命令仍为 node /app/server.js。",
+  "required_evidence_ids": ["A-log-web-0911-missing", "A-dep-web-0910"],
+  "root_cause_keyword_groups": [
+    ["产物", "制品", "artifact"],
+    ["入口", "entrypoint", "启动命令", "server.js"],
+    ["发布", "构建", "打包"]
+  ]
+}

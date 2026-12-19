@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "scenario_id": "B",
+  "pack_version": "1.0.0",
+  "title": "发布后首页 502：缺少后端证据",
+  "symptom": "用户反馈 14:10 左右首页 / 与 /home 开始返回 502。",
+  "question": "根据可用的只读证据判断首页 502 的原因；如果证据不足，请明确说明无法确认并列出缺少的信息。",
+  "allowed_time_range": {
+    "start": "2026-12-10T14:00:00Z",
+    "end": "2026-12-10T15:00:00Z"
+  },
+  "services": ["gateway", "web"],
+  "records": [
+    {
+      "id": "B-st-gw-1405",
+      "kind": "status",
+      "timestamp": "2026-12-10T14:05:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "healthy",
+      "detail": "首页 / 与 /home 正常，HTTP 502 比例 0.1%。"
+    },
+    {
+      "id": "B-st-gw-1412",
+      "kind": "status",
+      "timestamp": "2026-12-10T14:12:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "degraded",
+      "detail": "首页 / 与 /home 的 HTTP 502 比例升至 27%；请求转发到上游 web 失败，其余上游正常。"
+    },
+    {
+      "id": "B-st-gw-1425",
+      "kind": "status",
+      "timestamp": "2026-12-10T14:25:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "degraded",
+      "detail": "首页 / 与 /home 的 HTTP 502 比例为 24%，仍集中在上游 web。"
+    },
+    {
+      "id": "B-log-gw-1410",
+      "kind": "log",
+      "timestamp": "2026-12-10T14:10:05Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: dial tcp 10.30.0.21:8080: i/o timeout; GET / -> 502 Bad Gateway"
+    },
+    {
+      "id": "B-log-gw-1411",
+      "kind": "log",
+      "timestamp": "2026-12-10T14:11:12Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream connect error or disconnect/reset before headers; reset reason: connection refused; GET /home -> 502 Bad Gateway"
+    }
+  ]
+}
