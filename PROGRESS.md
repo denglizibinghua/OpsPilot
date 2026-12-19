@@ -28,6 +28,7 @@
   - 关键词修正后，用保存的同一批 30 个响应按最终评测口径重评：直接材料 24/30（dev 14/16、holdout 10/14，错误断言仍 5/30），自主工具 **30/30**（dev 16/16、holdout **14/14**），自主工具错误断言 0。
   - 真实复跑 O/V：`.\.venv\Scripts\python.exe -m opspilot eval --packs O,V --methods direct,agent --provider deepseek --runs-dir runs\deepseek-eval-recheck` → 两种方法均 2/2 通过；自主工具平均 8 次工具调用、45,112 API tokens，直接材料 4,246 API tokens。
 - 人工抽查真实报告：O/V 的 summary/cause 明确说明配置校验失败、非法配置值（PAYMENT_TIMEOUT_MS=0 / CACHE_TTL_SECONDS=-5），引用对应配置错误日志、发布记录和错误率证据，属于正确结论；直接材料 B/J/Y/Z/AC 在缺少后端证据时把“上游 web 异常/重启”当成已确认根因，属于真实错误断言，保留为评测发现，不修改答案掩盖。
+- Git 提交 `cb0399d`（`feat: complete O3 evaluation suite with 30 scenarios`）已推送到 `main`；GitHub Actions `tests`（run `50465981019`，Python 3.13 + pytest）成功，耗时 24 秒。
 
 ### 失败与修正
 
