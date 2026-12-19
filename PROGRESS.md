@@ -8,6 +8,7 @@
 - 使用已登录的 `gh` 创建公开仓库：<https://github.com/denglizibinghua/OpsPilot>，采用 MIT 许可证，默认分支 `main`，描述为 `Offline, replayable, read-only incident diagnosis assistant (Python)`。
 - 第一次 `git push` 被拒绝：`gh` OAuth token 只有 `repo`、`read`、`gist` 等 scope，没有 `workflow`，不能推送 `.github/workflows` 文件。处理方式：先推送不含工作流的初始提交 `ca3d2cf`，再通过 GitHub 连接器创建 `.github/workflows/tests.yml`（提交 `dd2b154`），本地 `git pull --ff-only` 同步。
 - GitHub Actions `tests`（python 3.13 + pytest）在提交 `dd2b154` 上运行成功（run `50456479984`，20s）。
+- O2 离线开发提交 `67eb189` 已推送到 `main`，GitHub Actions `tests`（run `50458907254`）运行成功。
 - 公开克隆验证：`git clone --depth 1 https://github.com/denglizibinghua/OpsPilot.git D:\OpsPilot-verify-tmp` 后运行 pytest，**134 passed**（该验证对应 O2 开发前的提交）。验证副本保留在 `D:\OpsPilot-verify-tmp`，删除操作被命令沙箱策略拦截，可手动删除。
 
 ### O2 已实现
@@ -44,7 +45,6 @@
 - 真实 LLM 尚未接入：`direct`、`baseline`、`agent` 的对比全部由离线确定性模型完成，`estimated_tokens` 只是估算；O2 标题中的“接入模型”仍需真实模型适配与真实 token 统计。
 - 单次工具超时仍为执行后按可注入时钟判定；本地工具没有外部 I/O。
 - 下一步：为真实 LLM 增加可替换适配器（默认仍离线，需密钥时才启用）并复跑 A–H 对比；进入 O3，扩展评测集到 10 例再往 30–50 例，按故障类型统计根因命中率、正确放弃率、错误断言比例、证据支持情况、工具成功率、平均调用次数、延迟与模型用量，并归因失败到工具选择、证据获取、上下文丢失、判断或报告生成。
-- O2 提交已推送后需再次确认 GitHub Actions 结果并同步到本文件。
 
 ## 2026-12-19 · 完成 O0 与 O1：两个样例、只读工具、固定对照组与手写循环
 
