@@ -1,0 +1,190 @@
+{
+  "schema_version": 1,
+  "scenario_id": "G",
+  "pack_version": "1.0.0",
+  "title": "首页 502：数据库连接池等待超时",
+  "symptom": "用户反馈 13:20 左右下单请求卡顿并出现 502。",
+  "question": "根据可用的只读证据判断首页异常的原因；如果证据不足，请明确说明无法确认并列出缺少的信息。",
+  "allowed_time_range": {
+    "start": "2026-12-15T13:00:00Z",
+    "end": "2026-12-15T14:00:00Z"
+  },
+  "services": ["gateway", "web"],
+  "records": [
+    {
+      "id": "G-st-gw-1305",
+      "kind": "status",
+      "timestamp": "2026-12-15T13:05:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "healthy",
+      "detail": "首页正常，HTTP 502 比例 0.1%。"
+    },
+    {
+      "id": "G-st-web-1305",
+      "kind": "status",
+      "timestamp": "2026-12-15T13:05:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "running",
+      "detail": "web-7.2.0 两个实例就绪，数据库连接池空闲连接充足。"
+    },
+    {
+      "id": "G-st-gw-1320",
+      "kind": "status",
+      "timestamp": "2026-12-15T13:20:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "degraded",
+      "detail": "首页 / 与 /home 的 502/504 比例升至 36%，上游 web 响应超时。"
+    },
+    {
+      "id": "G-st-web-1320",
+      "kind": "status",
+      "timestamp": "2026-12-15T13:20:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "degraded",
+      "detail": "web-7.2.0 请求线程阻塞在数据库连接池，等待连接超时。"
+    },
+    {
+      "id": "G-st-gw-1335",
+      "kind": "status",
+      "timestamp": "2026-12-15T13:35:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "degraded",
+      "detail": "首页 / 与 /home 的 502/504 比例为 34%，仍集中在上游 web。"
+    },
+    {
+      "id": "G-st-web-1335",
+      "kind": "status",
+      "timestamp": "2026-12-15T13:35:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "degraded",
+      "detail": "数据库连接池持续耗尽，无空闲连接。"
+    },
+    {
+      "id": "G-log-gw-1320",
+      "kind": "log",
+      "timestamp": "2026-12-15T13:20:04Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: gateway timeout after 5000ms; GET / -> 502 Bad Gateway"
+    },
+    {
+      "id": "G-log-gw-1321",
+      "kind": "log",
+      "timestamp": "2026-12-15T13:21:02Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: 504 Gateway Timeout; GET /home -> 502 Bad Gateway"
+    },
+    {
+      "id": "G-log-web-pool-1319",
+      "kind": "log",
+      "timestamp": "2026-12-15T13:19:40Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "database connection pool exhausted: 0 idle connections, 64 waiters, wait timeout after 5000ms (pool=order-pool)"
+    },
+    {
+      "id": "G-log-web-pool-1320",
+      "kind": "log",
+      "timestamp": "2026-12-15T13:20:02Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "connection pool waiting timed out: active=64 max=64 waiters=48"
+    },
+    {
+      "id": "G-log-web-pool-1321",
+      "kind": "log",
+      "timestamp": "2026-12-15T13:21:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "HikariPool-1 - Connection is not available, request timed out after 5000ms"
+    },
+    {
+      "id": "G-log-web-info-1318",
+      "kind": "log",
+      "timestamp": "2026-12-15T13:18:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "info",
+      "message": "pool initialized: order-pool max=64 idle=12"
+    },
+    {
+      "id": "G-dep-web-1302",
+      "kind": "deployment",
+      "timestamp": "2026-12-15T13:02:00Z",
+      "source": "deploy-record",
+      "service": "web",
+      "version": "web-7.2.0",
+      "previous_version": "web-7.1.8",
+      "change_type": "release",
+      "artifact": "web-7.2.0.tar.gz",
+      "artifact_format": "tar.gz",
+      "artifact_layout": "server.js",
+      "entrypoint": "node server.js",
+      "start_command": "node server.js",
+      "result": "deployed",
+      "notes": "常规发布，连接池配置未变化。"
+    },
+    {
+      "id": "G-met-web-poolwait-1320",
+      "kind": "metric",
+      "timestamp": "2026-12-15T13:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "connection_pool_wait_ratio",
+      "value": 0.72,
+      "unit": "ratio"
+    },
+    {
+      "id": "G-met-web-waiting-1320",
+      "kind": "metric",
+      "timestamp": "2026-12-15T13:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "db_pool_waiting",
+      "value": 48,
+      "unit": "count"
+    },
+    {
+      "id": "G-met-web-err-1320",
+      "kind": "metric",
+      "timestamp": "2026-12-15T13:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "error_rate",
+      "value": 0.36,
+      "unit": "ratio"
+    },
+    {
+      "id": "G-met-web-cpu-1320",
+      "kind": "metric",
+      "timestamp": "2026-12-15T13:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "cpu_usage_ratio",
+      "value": 0.22,
+      "unit": "ratio"
+    },
+    {
+      "id": "G-met-web-restart-1320",
+      "kind": "metric",
+      "timestamp": "2026-12-15T13:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "restart_count",
+      "value": 0,
+      "unit": "count"
+    }
+  ]
+}

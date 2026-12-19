@@ -1,0 +1,231 @@
+{
+  "schema_version": 1,
+  "scenario_id": "H",
+  "pack_version": "1.0.0",
+  "title": "正常对照：用户反馈偶发变慢但证据正常",
+  "symptom": "有用户反馈首页偶尔打开较慢，请排查 15:00 到 16:00 是否发生故障。",
+  "question": "根据可用的只读证据判断该时段是否存在故障；如果证据不足，请明确说明无法确认并列出缺少的信息。",
+  "allowed_time_range": {
+    "start": "2026-12-14T15:00:00Z",
+    "end": "2026-12-14T16:00:00Z"
+  },
+  "services": ["gateway", "web"],
+  "records": [
+    {
+      "id": "H-st-gw-1505",
+      "kind": "status",
+      "timestamp": "2026-12-14T15:05:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "healthy",
+      "detail": "首页 / 与 /home 正常，HTTP 502 比例 0.1%，响应延迟正常。"
+    },
+    {
+      "id": "H-st-web-1505",
+      "kind": "status",
+      "timestamp": "2026-12-14T15:05:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "healthy",
+      "detail": "web-4.0.0 两个实例均就绪，重启次数 0。"
+    },
+    {
+      "id": "H-st-gw-1520",
+      "kind": "status",
+      "timestamp": "2026-12-14T15:20:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "healthy",
+      "detail": "首页 / 与 /home 正常，HTTP 502 比例 0.1%。"
+    },
+    {
+      "id": "H-st-web-1520",
+      "kind": "status",
+      "timestamp": "2026-12-14T15:20:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "healthy",
+      "detail": "两个实例均就绪，无异常退出。"
+    },
+    {
+      "id": "H-st-gw-1535",
+      "kind": "status",
+      "timestamp": "2026-12-14T15:35:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "healthy",
+      "detail": "首页 / 与 /home 正常，HTTP 502 比例 0.1%。"
+    },
+    {
+      "id": "H-st-web-1535",
+      "kind": "status",
+      "timestamp": "2026-12-14T15:35:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "healthy",
+      "detail": "两个实例均就绪，无异常退出。"
+    },
+    {
+      "id": "H-st-gw-1550",
+      "kind": "status",
+      "timestamp": "2026-12-14T15:50:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "healthy",
+      "detail": "首页 / 与 /home 正常，HTTP 502 比例 0.1%。"
+    },
+    {
+      "id": "H-st-web-1550",
+      "kind": "status",
+      "timestamp": "2026-12-14T15:50:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "healthy",
+      "detail": "两个实例均就绪，无异常退出。"
+    },
+    {
+      "id": "H-log-gw-1519",
+      "kind": "log",
+      "timestamp": "2026-12-14T15:19:00Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "info",
+      "message": "access log sample: GET / -> 200 OK, GET /home -> 200 OK"
+    },
+    {
+      "id": "H-log-web-1519",
+      "kind": "log",
+      "timestamp": "2026-12-14T15:19:30Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "info",
+      "message": "request completed: GET /home status=200 latency=42ms"
+    },
+    {
+      "id": "H-log-web-1520",
+      "kind": "log",
+      "timestamp": "2026-12-14T15:20:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "info",
+      "message": "healthcheck ok: database and redis connections healthy"
+    },
+    {
+      "id": "H-dep-web-1502",
+      "kind": "deployment",
+      "timestamp": "2026-12-14T15:02:00Z",
+      "source": "deploy-record",
+      "service": "web",
+      "version": "web-4.0.0",
+      "previous_version": "web-3.9.2",
+      "change_type": "routine_release",
+      "artifact": "web-4.0.0.tar.gz",
+      "artifact_format": "tar.gz",
+      "artifact_layout": "server.js",
+      "entrypoint": "node server.js",
+      "start_command": "node server.js",
+      "result": "deployed",
+      "notes": "常规发布完成，健康检查通过。"
+    },
+    {
+      "id": "H-met-web-cpu-1520",
+      "kind": "metric",
+      "timestamp": "2026-12-14T15:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "cpu_usage_ratio",
+      "value": 0.21,
+      "unit": "ratio"
+    },
+    {
+      "id": "H-met-web-mem-1520",
+      "kind": "metric",
+      "timestamp": "2026-12-14T15:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "memory_usage_mb",
+      "value": 310,
+      "unit": "MB"
+    },
+    {
+      "id": "H-met-web-restart-1520",
+      "kind": "metric",
+      "timestamp": "2026-12-14T15:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "restart_count",
+      "value": 0,
+      "unit": "count"
+    },
+    {
+      "id": "H-met-web-err-1520",
+      "kind": "metric",
+      "timestamp": "2026-12-14T15:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "error_rate",
+      "value": 0.002,
+      "unit": "ratio"
+    },
+    {
+      "id": "H-met-web-disk-1520",
+      "kind": "metric",
+      "timestamp": "2026-12-14T15:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "disk_usage_ratio",
+      "value": 0.46,
+      "unit": "ratio"
+    },
+    {
+      "id": "H-met-web-cpu-1550",
+      "kind": "metric",
+      "timestamp": "2026-12-14T15:50:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "cpu_usage_ratio",
+      "value": 0.19,
+      "unit": "ratio"
+    },
+    {
+      "id": "H-met-web-mem-1550",
+      "kind": "metric",
+      "timestamp": "2026-12-14T15:50:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "memory_usage_mb",
+      "value": 305,
+      "unit": "MB"
+    },
+    {
+      "id": "H-met-web-restart-1550",
+      "kind": "metric",
+      "timestamp": "2026-12-14T15:50:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "restart_count",
+      "value": 0,
+      "unit": "count"
+    },
+    {
+      "id": "H-met-web-err-1550",
+      "kind": "metric",
+      "timestamp": "2026-12-14T15:50:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "error_rate",
+      "value": 0.001,
+      "unit": "ratio"
+    },
+    {
+      "id": "H-met-web-disk-1550",
+      "kind": "metric",
+      "timestamp": "2026-12-14T15:50:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "disk_usage_ratio",
+      "value": 0.46,
+      "unit": "ratio"
+    }
+  ]
+}

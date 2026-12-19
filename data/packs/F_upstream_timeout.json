@@ -1,0 +1,180 @@
+{
+  "schema_version": 1,
+  "scenario_id": "F",
+  "pack_version": "1.0.0",
+  "title": "首页 502：上游 payments 超时",
+  "symptom": "用户反馈 09:20 左右首页与结算页加载缓慢并返回 502。",
+  "question": "根据可用的只读证据判断首页异常的原因；如果证据不足，请明确说明无法确认并列出缺少的信息。",
+  "allowed_time_range": {
+    "start": "2026-12-14T09:00:00Z",
+    "end": "2026-12-14T10:00:00Z"
+  },
+  "services": ["gateway", "web"],
+  "records": [
+    {
+      "id": "F-st-gw-0905",
+      "kind": "status",
+      "timestamp": "2026-12-14T09:05:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "healthy",
+      "detail": "首页正常，HTTP 502 比例 0.1%。"
+    },
+    {
+      "id": "F-st-web-0905",
+      "kind": "status",
+      "timestamp": "2026-12-14T09:05:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "running",
+      "detail": "web-4.3.0 两个实例就绪，上游调用正常。"
+    },
+    {
+      "id": "F-st-gw-0920",
+      "kind": "status",
+      "timestamp": "2026-12-14T09:20:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "degraded",
+      "detail": "首页 / 与 /home 的 HTTP 502 比例升至 29%，上游 web 响应超时。"
+    },
+    {
+      "id": "F-st-web-0920",
+      "kind": "status",
+      "timestamp": "2026-12-14T09:20:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "degraded",
+      "detail": "web-4.3.0 调用上游 payments-api 延迟升高，请求开始排队。"
+    },
+    {
+      "id": "F-st-gw-0935",
+      "kind": "status",
+      "timestamp": "2026-12-14T09:35:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "degraded",
+      "detail": "首页 / 与 /home 的 HTTP 502 比例为 26%，仍集中在上游 web。"
+    },
+    {
+      "id": "F-st-web-0935",
+      "kind": "status",
+      "timestamp": "2026-12-14T09:35:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "degraded",
+      "detail": "上游 payments-api 超时持续，请求队列积压。"
+    },
+    {
+      "id": "F-log-gw-0920",
+      "kind": "log",
+      "timestamp": "2026-12-14T09:20:04Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: context deadline exceeded after 3000ms; GET / -> 502 Bad Gateway"
+    },
+    {
+      "id": "F-log-gw-0921",
+      "kind": "log",
+      "timestamp": "2026-12-14T09:21:02Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: timeout waiting for response; GET /home -> 502 Bad Gateway"
+    },
+    {
+      "id": "F-log-web-timeout-0919",
+      "kind": "log",
+      "timestamp": "2026-12-14T09:19:40Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "upstream payments: request timeout after 3000ms (payments-api /charge)"
+    },
+    {
+      "id": "F-log-web-timeout-0920",
+      "kind": "log",
+      "timestamp": "2026-12-14T09:20:02Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "upstream timeout calling payments-api: context deadline exceeded"
+    },
+    {
+      "id": "F-log-web-timeout-0921",
+      "kind": "log",
+      "timestamp": "2026-12-14T09:21:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "upstream payments-api latency 3500ms exceeded timeout=3000ms"
+    },
+    {
+      "id": "F-log-web-info-0918",
+      "kind": "log",
+      "timestamp": "2026-12-14T09:18:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "info",
+      "message": "upstream client configured: payments-api timeout=3000ms"
+    },
+    {
+      "id": "F-dep-web-0902",
+      "kind": "deployment",
+      "timestamp": "2026-12-14T09:02:00Z",
+      "source": "deploy-record",
+      "service": "web",
+      "version": "web-4.3.0",
+      "previous_version": "web-4.2.5",
+      "change_type": "release",
+      "artifact": "web-4.3.0.tar.gz",
+      "artifact_format": "tar.gz",
+      "artifact_layout": "server.js",
+      "entrypoint": "node server.js",
+      "start_command": "node server.js",
+      "result": "deployed",
+      "notes": "常规发布，未修改上游超时配置。"
+    },
+    {
+      "id": "F-met-web-err-0920",
+      "kind": "metric",
+      "timestamp": "2026-12-14T09:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "error_rate",
+      "value": 0.31,
+      "unit": "ratio"
+    },
+    {
+      "id": "F-met-web-cpu-0920",
+      "kind": "metric",
+      "timestamp": "2026-12-14T09:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "cpu_usage_ratio",
+      "value": 0.4,
+      "unit": "ratio"
+    },
+    {
+      "id": "F-met-web-mem-0920",
+      "kind": "metric",
+      "timestamp": "2026-12-14T09:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "memory_usage_mb",
+      "value": 280,
+      "unit": "MB"
+    },
+    {
+      "id": "F-met-web-restart-0920",
+      "kind": "metric",
+      "timestamp": "2026-12-14T09:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "restart_count",
+      "value": 0,
+      "unit": "count"
+    }
+  ]
+}

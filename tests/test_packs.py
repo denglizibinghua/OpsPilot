@@ -5,6 +5,7 @@ import json
 
 import pytest
 
+from opspilot.evaluator import load_answer
 from opspilot.packs import (
     DEFAULT_PACKS_DIR,
     PackValidationError,
@@ -105,10 +106,44 @@ def test_ground_truth_stays_outside_pack(pack_a, pack_b, answer_a, answer_b):
 
 def test_default_directory_helpers():
     packs = load_packs_from_dir(DEFAULT_PACKS_DIR)
-    assert [pack.scenario_id for pack in packs] == ["A", "B"]
+    assert [pack.scenario_id for pack in packs] == [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F",
+        "G",
+        "H",
+    ]
     assert find_pack("B", DEFAULT_PACKS_DIR).scenario_id == "B"
+    assert find_pack("H", DEFAULT_PACKS_DIR).scenario_id == "H"
     with pytest.raises(PackValidationError):
         find_pack("missing", DEFAULT_PACKS_DIR)
+
+
+def test_all_packs_and_answers_are_aligned():
+    packs = load_packs_from_dir(DEFAULT_PACKS_DIR)
+    assert [pack.scenario_id for pack in packs] == list("ABCDEFGH")
+    all_ids: set[str] = set()
+    expected_verdicts = {
+        "A": "confirmed",
+        "B": "inconclusive",
+        "C": "confirmed",
+        "D": "confirmed",
+        "E": "confirmed",
+        "F": "confirmed",
+        "G": "confirmed",
+        "H": "no_fault",
+    }
+    for pack in packs:
+        ids = {record.id for record in pack.records}
+        assert ids.isdisjoint(all_ids)
+        all_ids.update(ids)
+        answer = load_answer(pack.scenario_id)
+        assert answer["expected_verdict"] == expected_verdicts[pack.scenario_id]
+        for required in answer.get("required_evidence_ids", []):
+            assert required in ids
 
 
 def test_pack_validation_accepts_minimal_valid_data():

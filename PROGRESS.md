@@ -1,5 +1,51 @@
 # OpsPilot 项目进度
 
+## 2026-12-19 · 建立 Git/GitHub 版本管理，完成 O2 离线开发
+
+### Git 与 GitHub
+
+- 本地 `git init -b main`；仅在当前仓库设置 `user.name=denglizibinghua`、`user.email=219484626+denglizibinghua@users.noreply.github.com`，避免把全局配置里的个人邮箱带到公开提交中。
+- 使用已登录的 `gh` 创建公开仓库：<https://github.com/denglizibinghua/OpsPilot>，采用 MIT 许可证，默认分支 `main`，描述为 `Offline, replayable, read-only incident diagnosis assistant (Python)`。
+- 第一次 `git push` 被拒绝：`gh` OAuth token 只有 `repo`、`read`、`gist` 等 scope，没有 `workflow`，不能推送 `.github/workflows` 文件。处理方式：先推送不含工作流的初始提交 `ca3d2cf`，再通过 GitHub 连接器创建 `.github/workflows/tests.yml`（提交 `dd2b154`），本地 `git pull --ff-only` 同步。
+- GitHub Actions `tests`（python 3.13 + pytest）在提交 `dd2b154` 上运行成功（run `50456479984`，20s）。
+- 公开克隆验证：`git clone --depth 1 https://github.com/denglizibinghua/OpsPilot.git D:\OpsPilot-verify-tmp` 后运行 pytest，**134 passed**（该验证对应 O2 开发前的提交）。验证副本保留在 `D:\OpsPilot-verify-tmp`，删除操作被命令沙箱策略拦截，可手动删除。
+
+### O2 已实现
+
+- **三种方法对比**：`opspilot/compare.py` 在同一场景运行固定流程（`baseline.py`，6 次工具）、直接材料（`direct.py`，0 次工具、1 次模型调用，按优先级在 `material_max_chars` 预算内选材料并截断日志）和自主工具（`loop.py` + `RuleBasedMockModel`）。`usage` 记录工具调用、模型调用、输入/输出字符与按约 4 字符/token 估算的 `estimated_tokens`。注意：当前仍是离线确定性模型，没有调用真实 LLM，估算值不代表真实计费。
+- **场景扩充到 8 个**：新增 C（日志磁盘写满）、D（数据库连接被拒绝）、E（Redis 缓存暂时不可用）、F（上游 payments 超时）、G（数据库连接池等待超时）、H（正常对照）。`opspilot/diagnosis.py` 共用证据模式诊断器；新增 `no_fault` 结论，评测新增 `normal_control_passed`，报告校验与渲染支持正常对照。
+- **工具扩展**：`query_application_logs` 新增可选 `source` 精确筛选；`get_resource_metrics` 支持 `disk_usage_ratio`、`disk_free_mb`、`connection_pool_wait_ratio`、`db_pool_waiting`、`cache_miss_ratio`、`redis_error_rate` 等指标。
+- **上下文压缩**：`LoopConfig` 新增 `context_max_chars=16000`、`recent_full_steps=2`；超限时旧证据改为最小摘要、最近证据正文截断，仍超限则进一步压缩并截断单步条数，所有 `evidence_ids` 完整保留；`model_events` 记录每次调用的 `input_chars`、`sent_chars`、`compacted`、耗时。测试覆盖 A 的压缩不改变结论，以及 15 条超长日志场景压缩后仍能定位上游超时。
+- **多轮追问与任务隔离**：`opspilot/session.py` 从运行记录建立会话并保存到 `runs/sessions/<task_id>.json`，支持追问缺失信息、人工核查建议、引用证据和结论原因；会话只允许引用本任务证据范围，A/B 会话按 `task_id` 隔离，场景不匹配会报错。
+- **中断恢复**：`run_agent(..., checkpoint_path=...)` 在每个工具步骤后原子写入 `running` 检查点；`resume_agent`（CLI `resume`）恢复步骤、模型响应、已请求签名和已消耗时间预算后继续，完成后改写为 `done`。测试用第二次模型调用抛出 `KeyboardInterrupt` 模拟中断，恢复后的 5 步报告与不中断运行一致。
+- **演示记录**：`demo/success_A.txt`、`demo/give_up_B.txt` 保存实际 CLI 输出，`demo/README.md` 说明复现命令；测试校验文件与当前 CLI 输出逐字节一致。报告只有人工建议，没有写操作。
+- **回放扩展**：`replay.py` 支持直接材料轨迹；`replay_trace` 对新旧配置字段做默认值合并，兼容旧检查点/记录。
+- **测试**：新增 `test_scenarios.py`、`test_context_session.py` 及工具、评测、回放、CLI 用例；共 **172 passed**。
+
+### 已执行命令与结果
+
+- `.\.venv\Scripts\python.exe -m pytest` → **172 passed in 1.14s**（最终代码）。
+- `.\.venv\Scripts\python.exe -m opspilot compare --pack A --no-save` → 三种方法均根因命中；工具调用 固定 6 / 直接 0 / 自主 5；直接材料输入 5015 字符，自主工具累计输入 27461 字符（6 次调用）。
+- `compare --pack C --no-save` → 固定流程 `inconclusive` 未命中根因，直接材料与自主工具均 `confirmed` 根因命中；自主工具 5 次工具调用。
+- `compare --pack H --no-save` → 固定流程未通过正常对照，直接材料与自主工具 `no_fault` 通过；自主工具 4 次工具调用。
+- `run --pack A` / `run --pack B` → 新回放记录 `runs\task-A-3319818a.json`、`runs\task-B-9d3d12f1.json`；A 根因命中，B 正确放弃。
+- `compare --pack C`（默认保存）→ `runs\compare-C.json`。
+- 其余新场景 CLI 验证：C/D/E/F/G 均根因命中、引用有效；H 输出“未发现故障（现有证据正常）”，正常对照通过。
+
+### 开发中失败与修正
+
+- 第一次实现上下文压缩时，A 的少量短消息场景压缩后 `sent_chars` 反而比原始 `input_chars` 更大（新增说明字段和保留字段导致）。改为历史观察使用最小摘要（只保留 id/kind/service 与状态/级别/指标/发布关键字段），验证 A 在 `context_max_chars=6000` 下压缩后字符数下降且仍能正确诊断。
+- 多轮追问首次测试中，“还需要哪些人工核查？”先命中“还需要”的缺失信息分支；调整为先判断人工核查意图，再判断缺失信息意图。
+- 旧测试中 `usage` 精确等于两个字段的断言因新增字符/token 统计失败，已更新为检查完整用量字段；`test_packs` 的默认目录断言更新为 8 个场景。
+- 旧 `runs/` 中 A/B 记录来自 O1 配置；新增 `LoopConfig` 字段后任务哈希变化，CLI 会生成新的记录文件（旧记录仍可用 `replay` 兼容配置默认值回放）。
+
+### 当前限制与下一步
+
+- 真实 LLM 尚未接入：`direct`、`baseline`、`agent` 的对比全部由离线确定性模型完成，`estimated_tokens` 只是估算；O2 标题中的“接入模型”仍需真实模型适配与真实 token 统计。
+- 单次工具超时仍为执行后按可注入时钟判定；本地工具没有外部 I/O。
+- 下一步：为真实 LLM 增加可替换适配器（默认仍离线，需密钥时才启用）并复跑 A–H 对比；进入 O3，扩展评测集到 10 例再往 30–50 例，按故障类型统计根因命中率、正确放弃率、错误断言比例、证据支持情况、工具成功率、平均调用次数、延迟与模型用量，并归因失败到工具选择、证据获取、上下文丢失、判断或报告生成。
+- O2 提交已推送后需再次确认 GitHub Actions 结果并同步到本文件。
+
 ## 2026-12-19 · 完成 O0 与 O1：两个样例、只读工具、固定对照组与手写循环
 
 ### 环境与依赖

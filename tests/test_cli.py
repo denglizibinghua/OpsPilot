@@ -9,6 +9,8 @@ from pathlib import Path
 import pytest
 
 from opspilot import cli
+from opspilot.loop import run_agent
+from opspilot.mock_model import RuleBasedMockModel
 from opspilot.packs import DEFAULT_PACKS_DIR, load_pack
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -142,3 +144,146 @@ def test_python_module_entrypoint_works_offline():
     assert "结论：可以确认根因" in completed.stdout
     assert "根因命中" in completed.stdout
     assert "回放记录" not in completed.stdout
+
+
+def test_direct_compare_and_followup_commands(tmp_path, capsys):
+    runs_dir = tmp_path / "runs"
+    assert cli.main(["direct", "--pack", "A", "--runs-dir", str(runs_dir)]) == 0
+    direct_out = capsys.readouterr().out
+    assert "结论：可以确认根因" in direct_out
+    assert "评测: 根因命中 | 引用有效=是" in direct_out
+    assert "工具调用: 0" in direct_out
+    direct_trace = next(runs_dir.glob("task-A-*.json"))
+    assert cli.main(["replay", "--trace", str(direct_trace)]) == 0
+    assert "回放验证: 通过" in capsys.readouterr().out
+
+    assert cli.main(["compare", "--pack", "C", "--no-save"]) == 0
+    compare_out = capsys.readouterr().out
+    assert "方法对比" in compare_out
+    assert "固定流程" in compare_out and "直接材料" in compare_out and "自主工具" in compare_out
+    assert "未命中根因" in compare_out
+    assert "根因命中" in compare_out
+
+    assert cli.main(["run", "--pack", "A", "--runs-dir", str(runs_dir)]) == 0
+    capsys.readouterr()
+    traces = sorted(runs_dir.glob("task-A-*.json"))
+    agent_trace = next(
+        path
+        for path in traces
+        if json.loads(path.read_text(encoding="utf-8")).get("model_name") == "rule-mock-v1"
+    )
+    sessions = tmp_path / "sessions"
+    assert cli.main(
+        [
+            "followup",
+            "--trace",
+            str(agent_trace),
+            "--question",
+            "引用了哪些证据？",
+            "--sessions-dir",
+            str(sessions),
+        ]
+    ) == 0
+    follow_out = capsys.readouterr().out
+    assert "A-log-web-0911-missing" in follow_out
+    assert "第 1 轮" in follow_out
+    assert len(list(sessions.glob("*.json"))) == 1
+
+    assert cli.main(
+        [
+            "followup",
+            "--trace",
+            str(agent_trace),
+            "--question",
+            "还需要哪些人工核查？",
+            "--sessions-dir",
+            str(sessions),
+        ]
+    ) == 0
+    second_out = capsys.readouterr().out
+    assert "人工核查建议" in second_out
+    assert "第 2 轮" in second_out
+
+
+def test_compare_no_fault_and_compare_record_save(tmp_path, capsys):
+    assert cli.main(["compare", "--pack", "H", "--runs-dir", str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert "正常对照通过" in out
+    assert "未通过正常对照" in out
+    ledger_path = tmp_path / "compare-H.json"
+    assert ledger_path.exists()
+    ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
+    assert ledger["methods"]["agent"]["evaluation"]["normal_control_passed"] is True
+    assert ledger["methods"]["fixed"]["evaluation"]["normal_control_passed"] is False
+
+
+class _InterruptingModel:
+    name = "rule-mock-v1"
+
+    def __init__(self):
+        self.calls = 0
+        self.inner = RuleBasedMockModel()
+
+    def respond(self, context):
+        self.calls += 1
+        if self.calls == 2:
+            raise KeyboardInterrupt
+        return self.inner.respond(context)
+
+
+def test_resume_command_completes_interrupted_run(pack_a, tmp_path, capsys):
+    checkpoint = tmp_path / "checkpoint.json"
+    runs_dir = tmp_path / "runs"
+    with pytest.raises(KeyboardInterrupt):
+        run_agent(
+            pack_a,
+            _InterruptingModel(),
+            clock=lambda: 0.0,
+            checkpoint_path=checkpoint,
+        )
+    assert json.loads(checkpoint.read_text(encoding="utf-8"))["checkpoint_status"] == "running"
+
+    assert cli.main(
+        [
+            "resume",
+            "--checkpoint",
+            str(checkpoint),
+            "--runs-dir",
+            str(runs_dir),
+        ]
+    ) == 0
+    out = capsys.readouterr().out
+    assert "结论：可以确认根因" in out
+    assert "根因命中" in out
+    assert "工具调用: 5" in out
+    assert json.loads(checkpoint.read_text(encoding="utf-8"))["checkpoint_status"] == "done"
+    saved = next(runs_dir.glob("task-A-*.json"))
+    assert cli.main(["replay", "--trace", str(saved)]) == 0
+    assert "回放验证: 通过" in capsys.readouterr().out
+
+    assert cli.main(
+        [
+            "resume",
+            "--checkpoint",
+            str(checkpoint),
+            "--runs-dir",
+            str(runs_dir),
+        ]
+    ) == 2
+    assert "错误:" in capsys.readouterr().err
+
+
+def test_demo_recordings_match_cli_output(capsys):
+    for scenario, filename in (
+        ("A", "success_A.txt"),
+        ("B", "give_up_B.txt"),
+    ):
+        assert cli.main(["run", "--pack", scenario, "--no-save"]) == 0
+        actual = capsys.readouterr().out.replace("\r\n", "\n").strip()
+        expected = (
+            (PROJECT_ROOT / "demo" / filename)
+            .read_text(encoding="utf-8")
+            .replace("\r\n", "\n")
+            .strip()
+        )
+        assert actual == expected

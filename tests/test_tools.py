@@ -333,3 +333,81 @@ def test_call_within_timeout_keeps_result(pack_a, fake_clock):
     assert execution.elapsed_ms == pytest.approx(1000.0)
     assert len(execution.evidence) == 3
     assert copy.deepcopy(execution.evidence) == execution.evidence
+
+
+def test_log_source_filter_and_validation(pack_a, fake_clock):
+    executor = ToolExecutor(pack_a, clock=fake_clock)
+    gateway_only = executor.execute(
+        "query_application_logs", _args("gateway", source="gateway-log")
+    )
+    assert _ids(gateway_only) == [
+        "A-log-gw-0913",
+        "A-log-gw-0914",
+        "A-log-gw-inj-0914",
+    ]
+    assert "来源 gateway-log" in gateway_only.summary
+
+    web_errors = executor.execute(
+        "query_application_logs",
+        _args("web", source="web-app-log", level="error", limit=2),
+    )
+    assert _ids(web_errors) == ["A-log-web-0911-missing", "A-log-web-0913-missing"]
+    assert web_errors.meta["total_matched"] == 3
+    assert web_errors.meta["truncated"] is True
+
+    unknown_source = executor.execute(
+        "query_application_logs", _args("web", source="missing-source")
+    )
+    assert unknown_source.status == "empty"
+    assert unknown_source.error_code is None
+
+    for bad_source in ("", "   ", 5, "x" * 121):
+        rejected = executor.execute(
+            "query_application_logs", _args("web", source=bad_source)
+        )
+        assert rejected.status == "rejected"
+        assert rejected.error_code == "invalid_source"
+        assert rejected.evidence == []
+
+
+def test_new_resource_metric_filters(pack_factory, fake_clock):
+    pack = pack_factory(
+        [
+            {
+                "id": "T-met-disk",
+                "kind": "metric",
+                "timestamp": "2026-01-01T00:10:00Z",
+                "source": "metrics-snapshot",
+                "service": "web",
+                "name": "disk_usage_ratio",
+                "value": 0.99,
+                "unit": "ratio",
+            },
+            {
+                "id": "T-met-pool",
+                "kind": "metric",
+                "timestamp": "2026-01-01T00:10:00Z",
+                "source": "metrics-snapshot",
+                "service": "web",
+                "name": "connection_pool_wait_ratio",
+                "value": 0.72,
+                "unit": "ratio",
+            },
+        ]
+    )
+    executor = ToolExecutor(pack, clock=fake_clock)
+    disk = executor.execute(
+        "get_resource_metrics",
+        _args("web", "2026-01-01T00:00:00Z", "2026-01-01T01:00:00Z", metric="disk_usage_ratio"),
+    )
+    assert _ids(disk) == ["T-met-disk"]
+    pool = executor.execute(
+        "get_resource_metrics",
+        _args(
+            "web",
+            "2026-01-01T00:00:00Z",
+            "2026-01-01T01:00:00Z",
+            metric="connection_pool_wait_ratio",
+        ),
+    )
+    assert _ids(pool) == ["T-met-pool"]

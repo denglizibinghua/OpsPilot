@@ -24,13 +24,19 @@ ALLOWED_METRICS = {
     "memory_usage_mb",
     "restart_count",
     "error_rate",
+    "disk_usage_ratio",
+    "disk_free_mb",
+    "connection_pool_wait_ratio",
+    "db_pool_waiting",
+    "cache_miss_ratio",
+    "redis_error_rate",
 }
 MAX_LOG_LIMIT = 20
 
 REQUIRED_ARGUMENTS = {"service", "start", "end"}
 OPTIONAL_ARGUMENTS: dict[str, set[str]] = {
     "get_service_status": set(),
-    "query_application_logs": {"level", "limit"},
+    "query_application_logs": {"level", "limit", "source"},
     "get_resource_metrics": {"metric"},
     "get_deployment_history": set(),
 }
@@ -343,6 +349,18 @@ class ToolExecutor:
                 )
             parsed["metric"] = metric
 
+        if "source" in arguments:
+            source = arguments["source"]
+            if (
+                not isinstance(source, str)
+                or not source.strip()
+                or len(source) > 120
+            ):
+                raise ToolValidationError(
+                    "invalid_source", "source 必须是 1 到 120 个字符的非空字符串"
+                )
+            parsed["source"] = source.strip()
+
         return parsed
 
     def _execute_builtin(
@@ -366,6 +384,10 @@ class ToolExecutor:
                 record
                 for record in matched
                 if record.fields.get("level") == parsed["level"]
+            ]
+        if tool_name == "query_application_logs" and "source" in parsed:
+            matched = [
+                record for record in matched if record.source == parsed["source"]
             ]
         if tool_name == "get_resource_metrics" and "metric" in parsed:
             matched = [
@@ -398,16 +420,21 @@ class ToolExecutor:
                 summary = f"{service} 在 {window} 内没有状态记录。"
         elif tool_name == "query_application_logs":
             level_label = parsed.get("level", "全部级别")
+            source_label = (
+                f"，来源 {parsed['source']}" if "source" in parsed else ""
+            )
             if total_matched:
                 summary = (
-                    f"找到 {total_matched} 条 {service} 的 {level_label} 日志，"
+                    f"找到 {total_matched} 条 {service} 的 {level_label} 日志"
+                    f"{source_label}，"
                     f"返回 {len(evidence)} 条"
                     + ("（超出 limit，已截断）" if truncated else "")
                     + "。"
                 )
             else:
                 summary = (
-                    f"{service} 在 {window} 内没有 {level_label} 日志记录。"
+                    f"{service} 在 {window} 内没有 {level_label} 日志记录"
+                    f"{source_label}。"
                 )
         elif tool_name == "get_resource_metrics":
             metric_label = parsed.get("metric", "全部")

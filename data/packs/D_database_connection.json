@@ -1,0 +1,180 @@
+{
+  "schema_version": 1,
+  "scenario_id": "D",
+  "pack_version": "1.0.0",
+  "title": "首页 502：数据库连接被拒绝",
+  "symptom": "用户反馈 10:20 左右首页与订单相关请求返回 502。",
+  "question": "根据可用的只读证据判断首页异常的原因；如果证据不足，请明确说明无法确认并列出缺少的信息。",
+  "allowed_time_range": {
+    "start": "2026-12-12T10:00:00Z",
+    "end": "2026-12-12T11:00:00Z"
+  },
+  "services": ["gateway", "web"],
+  "records": [
+    {
+      "id": "D-st-gw-1005",
+      "kind": "status",
+      "timestamp": "2026-12-12T10:05:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "healthy",
+      "detail": "首页与订单相关请求正常，HTTP 502 比例 0.1%。"
+    },
+    {
+      "id": "D-st-web-1005",
+      "kind": "status",
+      "timestamp": "2026-12-12T10:05:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "running",
+      "detail": "web-3.2.1 两个实例就绪，数据库连接正常。"
+    },
+    {
+      "id": "D-st-gw-1020",
+      "kind": "status",
+      "timestamp": "2026-12-12T10:20:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "degraded",
+      "detail": "首页 / 与 /home 的 HTTP 502 比例升至 41%，上游 web 返回错误。"
+    },
+    {
+      "id": "D-st-web-1020",
+      "kind": "status",
+      "timestamp": "2026-12-12T10:20:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "degraded",
+      "detail": "web-3.2.1 实例存活但请求持续失败：无法获取 mysql-primary 数据库连接。"
+    },
+    {
+      "id": "D-st-gw-1035",
+      "kind": "status",
+      "timestamp": "2026-12-12T10:35:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "degraded",
+      "detail": "首页 / 与 /home 的 HTTP 502 比例为 36%，仍集中在上游 web。"
+    },
+    {
+      "id": "D-st-web-1035",
+      "kind": "status",
+      "timestamp": "2026-12-12T10:35:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "degraded",
+      "detail": "数据库连接持续失败，错误率维持在 42%。"
+    },
+    {
+      "id": "D-log-gw-1020",
+      "kind": "log",
+      "timestamp": "2026-12-12T10:20:04Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: server returned 502; GET / -> 502 Bad Gateway"
+    },
+    {
+      "id": "D-log-gw-1021",
+      "kind": "log",
+      "timestamp": "2026-12-12T10:21:02Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: server returned 502; GET /orders -> 502 Bad Gateway"
+    },
+    {
+      "id": "D-log-web-db-1019",
+      "kind": "log",
+      "timestamp": "2026-12-12T10:19:40Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "database connection failed: dial tcp 10.40.0.8:3306: connect: connection refused (mysql-primary)"
+    },
+    {
+      "id": "D-log-web-db-1020",
+      "kind": "log",
+      "timestamp": "2026-12-12T10:20:01Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "database connection refused while acquiring connection for GET /orders; request failed"
+    },
+    {
+      "id": "D-log-web-db-1021",
+      "kind": "log",
+      "timestamp": "2026-12-12T10:21:10Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "database connection failed: connection refused (mysql-primary 10.40.0.8:3306)"
+    },
+    {
+      "id": "D-log-web-info-1018",
+      "kind": "log",
+      "timestamp": "2026-12-12T10:18:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "info",
+      "message": "connection pool initialized: max=20 idle=8"
+    },
+    {
+      "id": "D-dep-web-1002",
+      "kind": "deployment",
+      "timestamp": "2026-12-12T10:02:00Z",
+      "source": "deploy-record",
+      "service": "web",
+      "version": "web-3.2.1",
+      "previous_version": "web-3.2.0",
+      "change_type": "release",
+      "artifact": "web-3.2.1.tar.gz",
+      "artifact_format": "tar.gz",
+      "artifact_layout": "server.js",
+      "entrypoint": "node server.js",
+      "start_command": "node server.js",
+      "result": "deployed",
+      "notes": "常规版本发布，产物入口与启动命令一致。"
+    },
+    {
+      "id": "D-met-web-err-1020",
+      "kind": "metric",
+      "timestamp": "2026-12-12T10:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "error_rate",
+      "value": 0.42,
+      "unit": "ratio"
+    },
+    {
+      "id": "D-met-web-cpu-1020",
+      "kind": "metric",
+      "timestamp": "2026-12-12T10:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "cpu_usage_ratio",
+      "value": 0.18,
+      "unit": "ratio"
+    },
+    {
+      "id": "D-met-web-mem-1020",
+      "kind": "metric",
+      "timestamp": "2026-12-12T10:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "memory_usage_mb",
+      "value": 320,
+      "unit": "MB"
+    },
+    {
+      "id": "D-met-web-restart-1020",
+      "kind": "metric",
+      "timestamp": "2026-12-12T10:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "restart_count",
+      "value": 0,
+      "unit": "count"
+    }
+  ]
+}

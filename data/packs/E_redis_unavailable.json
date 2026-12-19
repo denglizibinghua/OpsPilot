@@ -1,0 +1,190 @@
+{
+  "schema_version": 1,
+  "scenario_id": "E",
+  "pack_version": "1.0.0",
+  "title": "首页 502：Redis 缓存暂时不可用",
+  "symptom": "用户反馈 11:20 左右首页加载失败并返回 502。",
+  "question": "根据可用的只读证据判断首页异常的原因；如果证据不足，请明确说明无法确认并列出缺少的信息。",
+  "allowed_time_range": {
+    "start": "2026-12-13T11:00:00Z",
+    "end": "2026-12-13T12:00:00Z"
+  },
+  "services": ["gateway", "web"],
+  "records": [
+    {
+      "id": "E-st-gw-1105",
+      "kind": "status",
+      "timestamp": "2026-12-13T11:05:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "healthy",
+      "detail": "首页正常，HTTP 502 比例 0.1%。"
+    },
+    {
+      "id": "E-st-web-1105",
+      "kind": "status",
+      "timestamp": "2026-12-13T11:05:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "running",
+      "detail": "web-5.1.0 两个实例就绪，缓存连接正常。"
+    },
+    {
+      "id": "E-st-gw-1120",
+      "kind": "status",
+      "timestamp": "2026-12-13T11:20:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "degraded",
+      "detail": "首页 / 与 /home 的 HTTP 502 比例升至 38%，上游 web 请求失败。"
+    },
+    {
+      "id": "E-st-web-1120",
+      "kind": "status",
+      "timestamp": "2026-12-13T11:20:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "degraded",
+      "detail": "web-5.1.0 缓存降级后负载升高，部分请求失败。"
+    },
+    {
+      "id": "E-st-gw-1135",
+      "kind": "status",
+      "timestamp": "2026-12-13T11:35:00Z",
+      "source": "status-snapshot",
+      "service": "gateway",
+      "state": "degraded",
+      "detail": "首页 / 与 /home 的 HTTP 502 比例为 35%，仍集中在上游 web。"
+    },
+    {
+      "id": "E-st-web-1135",
+      "kind": "status",
+      "timestamp": "2026-12-13T11:35:30Z",
+      "source": "status-snapshot",
+      "service": "web",
+      "state": "degraded",
+      "detail": "访问 redis-cache 持续超时，降级流量导致请求排队。"
+    },
+    {
+      "id": "E-log-gw-1120",
+      "kind": "log",
+      "timestamp": "2026-12-13T11:20:04Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: 502 Bad Gateway; GET / -> 502"
+    },
+    {
+      "id": "E-log-gw-1121",
+      "kind": "log",
+      "timestamp": "2026-12-13T11:21:02Z",
+      "source": "gateway-log",
+      "service": "gateway",
+      "level": "error",
+      "message": "upstream=web: 502 Bad Gateway; GET /home -> 502"
+    },
+    {
+      "id": "E-log-web-redis-1119",
+      "kind": "log",
+      "timestamp": "2026-12-13T11:19:40Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "redis connection refused (redis-cache 10.50.0.12:6379) while reading session cache"
+    },
+    {
+      "id": "E-log-web-redis-1120",
+      "kind": "log",
+      "timestamp": "2026-12-13T11:20:02Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "redis connection timeout after 200ms: cache unavailable, fallback failed"
+    },
+    {
+      "id": "E-log-web-redis-1121",
+      "kind": "log",
+      "timestamp": "2026-12-13T11:21:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "error",
+      "message": "redis client error: cache temporarily unavailable (redis-cache); session read failed"
+    },
+    {
+      "id": "E-log-web-info-1118",
+      "kind": "log",
+      "timestamp": "2026-12-13T11:18:00Z",
+      "source": "web-app-log",
+      "service": "web",
+      "level": "info",
+      "message": "cache client initialized: redis-cache 10.50.0.12:6379"
+    },
+    {
+      "id": "E-dep-web-1102",
+      "kind": "deployment",
+      "timestamp": "2026-12-13T11:02:00Z",
+      "source": "deploy-record",
+      "service": "web",
+      "version": "web-5.1.0",
+      "previous_version": "web-5.0.6",
+      "change_type": "release",
+      "artifact": "web-5.1.0.tar.gz",
+      "artifact_format": "tar.gz",
+      "artifact_layout": "server.js",
+      "entrypoint": "node server.js",
+      "start_command": "node server.js",
+      "result": "deployed",
+      "notes": "常规发布，未修改缓存连接配置。"
+    },
+    {
+      "id": "E-met-web-cachemiss-1120",
+      "kind": "metric",
+      "timestamp": "2026-12-13T11:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "cache_miss_ratio",
+      "value": 0.97,
+      "unit": "ratio"
+    },
+    {
+      "id": "E-met-web-rediserr-1120",
+      "kind": "metric",
+      "timestamp": "2026-12-13T11:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "redis_error_rate",
+      "value": 0.41,
+      "unit": "ratio"
+    },
+    {
+      "id": "E-met-web-err-1120",
+      "kind": "metric",
+      "timestamp": "2026-12-13T11:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "error_rate",
+      "value": 0.38,
+      "unit": "ratio"
+    },
+    {
+      "id": "E-met-web-cpu-1120",
+      "kind": "metric",
+      "timestamp": "2026-12-13T11:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "cpu_usage_ratio",
+      "value": 0.35,
+      "unit": "ratio"
+    },
+    {
+      "id": "E-met-web-restart-1120",
+      "kind": "metric",
+      "timestamp": "2026-12-13T11:20:30Z",
+      "source": "metrics-snapshot",
+      "service": "web",
+      "name": "restart_count",
+      "value": 0,
+      "unit": "count"
+    }
+  ]
+}

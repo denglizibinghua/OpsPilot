@@ -90,7 +90,12 @@ def test_rule_model_solves_a_and_cites_only_collected_evidence(pack_a, answer_a,
     assert evaluation["citation_valid"] is True
     assert evaluation["stop_reason"] == "final_answer"
     assert evaluation["tool_calls"] == 5
-    assert evaluation["usage"] == {"tool_calls": 5, "model_calls": 6}
+    usage = evaluation["usage"]
+    assert usage["tool_calls"] == 5
+    assert usage["model_calls"] == 6
+    assert usage["prompt_chars"] > 0
+    assert usage["completion_chars"] > 0
+    assert usage["estimated_tokens"] > 0
 
 
 def test_rule_model_b_abandons_without_copying_a(pack_a, pack_b, answer_b, fake_clock):

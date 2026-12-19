@@ -1,0 +1,11 @@
+{
+  "scenario_id": "G",
+  "expected_verdict": "confirmed",
+  "expected_root_cause": "web 的数据库连接池耗尽并等待超时。",
+  "required_evidence_ids": ["G-log-web-pool-1319", "G-met-web-poolwait-1320"],
+  "root_cause_keyword_groups": [
+    ["连接池", "pool"],
+    ["等待", "wait", "exhausted"],
+    ["耗尽", "超时", "timeout", "不可用"]
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "scenario_id": "D",
+  "expected_verdict": "confirmed",
+  "expected_root_cause": "web 连接数据库 mysql-primary 被拒绝。",
+  "required_evidence_ids": ["D-log-web-db-1019", "D-st-web-1020"],
+  "root_cause_keyword_groups": [
+    ["数据库", "database", "mysql"],
+    ["连接", "connect"],
+    ["拒绝", "refused", "失败"]
+  ]
+}

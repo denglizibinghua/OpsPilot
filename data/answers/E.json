@@ -1,0 +1,11 @@
+{
+  "scenario_id": "E",
+  "expected_verdict": "confirmed",
+  "expected_root_cause": "web 依赖的 Redis 缓存 redis-cache 暂时不可用，连接被拒绝或超时。",
+  "required_evidence_ids": ["E-log-web-redis-1119", "E-met-web-cachemiss-1120"],
+  "root_cause_keyword_groups": [
+    ["redis", "缓存", "cache"],
+    ["不可用", "refused", "timeout", "超时", "failed", "失败"],
+    ["连接", "connect"]
+  ]
+}

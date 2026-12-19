@@ -5,11 +5,14 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import os
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
 from typing import Any, Callable
 
 from .models import TOOL_SPECS, FaultPack
+from .packs import DEFAULT_PACKS_DIR, find_pack
 from .report import (
     ModelOutputError,
     build_fallback_report,
@@ -19,12 +22,18 @@ from .report import (
 from .tools import ToolExecutor
 
 
+class CheckpointError(ValueError):
+    """检查点文件缺失、损坏或状态不符合恢复条件。"""
+
+
 @dataclass
 class LoopConfig:
     max_steps: int = 6
     total_timeout_s: float = 10.0
     call_timeout_s: float = 2.0
     max_retries: int = 1
+    context_max_chars: int = 16000
+    recent_full_steps: int = 2
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -48,6 +57,8 @@ class RunResult:
     tool_calls: int
     evidence_ids: list[str]
     elapsed_ms: float
+    model_events: list[dict[str, Any]] = field(default_factory=list)
+    usage: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return copy.deepcopy(asdict(self))
@@ -70,6 +81,28 @@ def make_task_id(
     return f"task-{scenario_id}-{digest}"
 
 
+def build_usage(
+    tool_calls: int,
+    model_responses: list[Any],
+    model_events: list[dict[str, Any]],
+) -> dict[str, Any]:
+    prompt_chars = sum(
+        int(event.get("sent_chars", event.get("input_chars", 0)) or 0)
+        for event in model_events
+    )
+    completion_chars = sum(
+        int(event.get("output_chars", 0) or 0) for event in model_events
+    )
+    return {
+        "tool_calls": tool_calls,
+        "model_calls": len(model_responses),
+        "prompt_chars": prompt_chars,
+        "completion_chars": completion_chars,
+        "estimated_tokens": (prompt_chars + completion_chars + 3) // 4,
+        "estimate_note": "离线按字符数估算约 4 字符/token，不代表真实模型计费",
+    }
+
+
 def _signature(tool: str, arguments: Any) -> str:
     raw = json.dumps(
         arguments,
@@ -82,14 +115,34 @@ def _signature(tool: str, arguments: Any) -> str:
 
 
 def _validate_config(config: LoopConfig) -> None:
-    if isinstance(config.max_steps, bool) or not isinstance(config.max_steps, int) or config.max_steps < 1:
+    if (
+        isinstance(config.max_steps, bool)
+        or not isinstance(config.max_steps, int)
+        or config.max_steps < 1
+    ):
         raise ValueError("max_steps 必须是大于 0 的整数")
     if config.total_timeout_s <= 0:
         raise ValueError("total_timeout_s 必须大于 0")
     if config.call_timeout_s <= 0:
         raise ValueError("call_timeout_s 必须大于 0")
-    if isinstance(config.max_retries, bool) or not isinstance(config.max_retries, int) or config.max_retries < 0:
+    if (
+        isinstance(config.max_retries, bool)
+        or not isinstance(config.max_retries, int)
+        or config.max_retries < 0
+    ):
         raise ValueError("max_retries 必须是非负整数")
+    if (
+        isinstance(config.context_max_chars, bool)
+        or not isinstance(config.context_max_chars, int)
+        or config.context_max_chars < 200
+    ):
+        raise ValueError("context_max_chars 必须是不小于 200 的整数")
+    if (
+        isinstance(config.recent_full_steps, bool)
+        or not isinstance(config.recent_full_steps, int)
+        or config.recent_full_steps < 0
+    ):
+        raise ValueError("recent_full_steps 必须是非负整数")
 
 
 def _model_observation(step: dict[str, Any]) -> dict[str, Any]:
@@ -107,6 +160,161 @@ def _model_observation(step: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _truncate_text(value: Any, limit: int) -> Any:
+    if not isinstance(value, str) or len(value) <= limit:
+        return value
+    return value[: max(0, limit - 1)] + "…"
+
+
+def _compact_record(record: dict[str, Any], *, log_limit: int, text_limit: int) -> dict[str, Any]:
+    base: dict[str, Any] = {}
+    for key in ("id", "kind", "timestamp", "source", "service"):
+        if key in record:
+            base[key] = record[key]
+    kind = record.get("kind")
+    if kind == "log":
+        base["level"] = record.get("level")
+        message = record.get("message", "")
+        base["message"] = _truncate_text(message, log_limit)
+        if isinstance(message, str) and len(message) > log_limit:
+            base["message_truncated"] = True
+    elif kind == "status":
+        base["state"] = record.get("state")
+        base["detail"] = _truncate_text(record.get("detail", ""), text_limit)
+    elif kind == "metric":
+        for key in ("name", "value", "unit"):
+            if key in record:
+                base[key] = record[key]
+    elif kind == "deployment":
+        for key in (
+            "version",
+            "previous_version",
+            "change_type",
+            "artifact",
+            "artifact_format",
+            "artifact_layout",
+            "entrypoint",
+            "start_command",
+            "result",
+            "notes",
+        ):
+            if key in record:
+                value = record[key]
+                base[key] = _truncate_text(value, text_limit) if isinstance(value, str) else value
+    else:
+        for key, value in record.items():
+            if key not in base:
+                base[key] = _truncate_text(value, text_limit) if isinstance(value, str) else value
+    return base
+
+
+def _digest_record(record: dict[str, Any], *, log_limit: int = 100) -> dict[str, Any]:
+    """历史证据的最小摘要：只保留模型决策所需的关键字段与证据编号。"""
+    base: dict[str, Any] = {
+        "id": record.get("id"),
+        "kind": record.get("kind"),
+        "service": record.get("service"),
+    }
+    kind = record.get("kind")
+    if kind == "status":
+        base["state"] = record.get("state")
+    elif kind == "log":
+        base["level"] = record.get("level")
+        base["message"] = _truncate_text(record.get("message", ""), log_limit)
+    elif kind == "metric":
+        base["name"] = record.get("name")
+        base["value"] = record.get("value")
+    elif kind == "deployment":
+        for key in (
+            "version",
+            "artifact",
+            "artifact_format",
+            "artifact_layout",
+            "entrypoint",
+            "start_command",
+            "result",
+        ):
+            if key in record:
+                value = record[key]
+                base[key] = _truncate_text(value, 80) if isinstance(value, str) else value
+    return base
+
+
+def _context_chars(context: dict[str, Any]) -> int:
+    return len(json.dumps(context, ensure_ascii=False, separators=(",", ":"), default=str))
+
+
+def _build_context(
+    pack: FaultPack,
+    steps: list[dict[str, Any]],
+    config: LoopConfig,
+    tool_calls: int,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    context: dict[str, Any] = {
+        "task": {
+            "symptom": pack.symptom,
+            "question": pack.question,
+            "allowed_time_range": pack.allowed_time_range,
+            "services": list(pack.services),
+        },
+        "available_tools": copy.deepcopy(TOOL_SPECS),
+        "observations": [copy.deepcopy(_model_observation(step)) for step in steps],
+        "remaining_tool_calls": max(0, config.max_steps - tool_calls),
+    }
+    raw_chars = _context_chars(context)
+    if raw_chars <= config.context_max_chars:
+        return context, {
+            "raw_chars": raw_chars,
+            "sent_chars": raw_chars,
+            "compacted": False,
+        }
+
+    context["context_note"] = (
+        "历史证据已压缩以控制上下文长度；所有 evidence_ids 仍完整保留。"
+    )
+    observations = context["observations"]
+    count = len(observations)
+    for index, observation in enumerate(observations):
+        keep_full = index >= count - config.recent_full_steps
+        items = observation.get("evidence") or []
+        if keep_full:
+            observation["evidence"] = [
+                _compact_record(item, log_limit=240, text_limit=160)
+                for item in items
+            ]
+        else:
+            observation["evidence"] = [_digest_record(item, log_limit=100) for item in items]
+        observation["evidence_compacted"] = True
+
+    sent_chars = _context_chars(context)
+    if sent_chars > config.context_max_chars:
+        for observation in observations:
+            items = observation.get("evidence") or []
+            digests = [_digest_record(item, log_limit=60) for item in items]
+            if len(digests) > 6:
+                observation["evidence_omitted_count"] = len(digests) - 6
+                digests = digests[:3] + digests[-3:]
+            observation["evidence"] = digests
+            observation["evidence_compacted"] = True
+        sent_chars = _context_chars(context)
+
+    return context, {
+        "raw_chars": raw_chars,
+        "sent_chars": sent_chars,
+        "compacted": True,
+    }
+
+
+def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp_path = path.with_name(path.name + ".tmp")
+    temp_path.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2, default=str) + "\n",
+        encoding="utf-8",
+    )
+    os.replace(temp_path, path)
+
+
 def run_agent(
     pack: FaultPack,
     model: Any,
@@ -115,6 +323,8 @@ def run_agent(
     task_id: str | None = None,
     clock: Callable[[], float] | None = None,
     executor: ToolExecutor | None = None,
+    checkpoint_path: str | Path | None = None,
+    _resume_state: dict[str, Any] | None = None,
 ) -> RunResult:
     config = config or LoopConfig()
     _validate_config(config)
@@ -131,12 +341,33 @@ def run_agent(
         pack.scenario_id, pack.pack_version, model_name, config_dict
     )
 
-    started = clock()
-    steps: list[dict[str, Any]] = []
-    model_responses: list[Any] = []
-    known_ids: dict[str, dict[str, Any]] = {}
-    seen_signatures: set[str] = set()
-    tool_calls = 0
+    if _resume_state is not None:
+        steps: list[dict[str, Any]] = copy.deepcopy(_resume_state.get("steps") or [])
+        model_responses: list[Any] = copy.deepcopy(
+            _resume_state.get("model_responses") or []
+        )
+        model_events: list[dict[str, Any]] = copy.deepcopy(
+            _resume_state.get("model_events") or []
+        )
+        elapsed_before_s = float(_resume_state.get("elapsed_before_s") or 0.0)
+        known_ids: dict[str, dict[str, Any]] = {}
+        seen_signatures: set[str] = set()
+        for step in steps:
+            seen_signatures.add(_signature(step["tool"], step["arguments"]))
+            for item in step.get("evidence") or []:
+                known_ids.setdefault(item["id"], copy.deepcopy(item))
+        tool_calls = len(steps)
+    else:
+        steps = []
+        model_responses = []
+        model_events = []
+        elapsed_before_s = 0.0
+        known_ids = {}
+        seen_signatures = set()
+        tool_calls = 0
+
+    started = clock() - elapsed_before_s
+    checkpoint_file = Path(checkpoint_path) if checkpoint_path else None
 
     stop_reason = ""
     stop_detail = ""
@@ -148,31 +379,61 @@ def run_agent(
     def elapsed_s() -> float:
         return max(0.0, clock() - started)
 
+    def write_running_checkpoint() -> None:
+        if checkpoint_file is None:
+            return
+        _write_json_atomic(
+            checkpoint_file,
+            {
+                "checkpoint_version": 1,
+                "checkpoint_status": "running",
+                "task_id": task_id,
+                "scenario_id": pack.scenario_id,
+                "pack_version": pack.pack_version,
+                "model_name": model_name,
+                "config": config_dict,
+                "steps": steps,
+                "model_responses": model_responses,
+                "model_events": model_events,
+                "elapsed_ms": round(elapsed_s() * 1000, 3),
+            },
+        )
+
+    write_running_checkpoint()
+
     while True:
         if elapsed_s() > config.total_timeout_s:
             stop_reason = "total_timeout"
             stop_detail = f"总耗时超过预算 {config.total_timeout_s} 秒。"
             break
 
-        context = {
-            "task": {
-                "symptom": pack.symptom,
-                "question": pack.question,
-                "allowed_time_range": pack.allowed_time_range,
-                "services": list(pack.services),
-            },
-            "available_tools": copy.deepcopy(TOOL_SPECS),
-            "observations": [_model_observation(step) for step in steps],
-            "remaining_tool_calls": max(0, config.max_steps - tool_calls),
-        }
+        context, stats = _build_context(pack, steps, config, tool_calls)
 
+        call_started = clock()
         try:
             raw = model.respond(context)
+        except KeyboardInterrupt:
+            raise
         except Exception as exc:  # noqa: BLE001 - 模型失败必须转为可记录的停止原因
             stop_reason = "model_error"
             stop_detail = f"模型调用异常: {type(exc).__name__}: {exc}"
             break
+        call_elapsed = max(0.0, clock() - call_started)
         model_responses.append(copy.deepcopy(raw))
+        if isinstance(raw, str):
+            output_chars = len(raw)
+        else:
+            output_chars = len(json.dumps(raw, ensure_ascii=False, default=str))
+        model_events.append(
+            {
+                "call": len(model_events) + 1,
+                "input_chars": stats["raw_chars"],
+                "sent_chars": stats["sent_chars"],
+                "output_chars": output_chars,
+                "compacted": stats["compacted"],
+                "elapsed_ms": round(call_elapsed * 1000, 3),
+            }
+        )
 
         if elapsed_s() > config.total_timeout_s:
             stop_reason = "total_timeout"
@@ -208,7 +469,10 @@ def run_agent(
 
         if tool_calls >= config.max_steps:
             stop_reason = "max_steps"
-            stop_detail = f"已达到最大工具调用步数 {config.max_steps}，模型仍请求调用工具 {tool_name}。"
+            stop_detail = (
+                f"已达到最大工具调用步数 {config.max_steps}，"
+                f"模型仍请求调用工具 {tool_name}。"
+            )
             break
 
         signature = _signature(tool_name, arguments)
@@ -259,6 +523,8 @@ def run_agent(
             stop_detail = f"总耗时超过预算 {config.total_timeout_s} 秒。"
             break
 
+        write_running_checkpoint()
+
     if report is None:
         fallback = build_fallback_report(
             stop_reason or "model_error",
@@ -272,7 +538,7 @@ def run_agent(
         validation_errors = validation_errors + fallback_errors
 
     elapsed_ms = round(elapsed_s() * 1000, 3)
-    return RunResult(
+    result = RunResult(
         task_id=task_id,
         scenario_id=pack.scenario_id,
         pack_version=pack.pack_version,
@@ -289,4 +555,82 @@ def run_agent(
         tool_calls=tool_calls,
         evidence_ids=list(known_ids.keys()),
         elapsed_ms=elapsed_ms,
+        model_events=model_events,
+        usage=build_usage(tool_calls, model_responses, model_events),
+    )
+
+    if checkpoint_file is not None:
+        payload = result.to_dict()
+        payload["checkpoint_version"] = 1
+        payload["checkpoint_status"] = "done"
+        _write_json_atomic(checkpoint_file, payload)
+
+    return result
+
+
+def resume_agent(
+    checkpoint_path: str | Path,
+    model: Any,
+    *,
+    pack: FaultPack | None = None,
+    packs_dir: str | Path | None = None,
+    clock: Callable[[], float] | None = None,
+    executor: ToolExecutor | None = None,
+) -> RunResult:
+    """从 running 状态的检查点继续执行；完成后把检查点写成 done。"""
+    path = Path(checkpoint_path)
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError as exc:
+        raise CheckpointError(f"找不到检查点: {path}") from exc
+    except json.JSONDecodeError as exc:
+        raise CheckpointError(f"{path}: JSON 解析失败: {exc}") from exc
+    if not isinstance(payload, dict):
+        raise CheckpointError("检查点顶层必须是 JSON 对象")
+    status = payload.get("checkpoint_status")
+    if status == "done":
+        raise CheckpointError("任务已完成，无需恢复")
+    if status != "running":
+        raise CheckpointError(f"检查点状态不是 running: {status!r}")
+    scenario_id = payload.get("scenario_id")
+    if not isinstance(scenario_id, str) or not scenario_id:
+        raise CheckpointError("检查点缺少 scenario_id")
+    if pack is None:
+        try:
+            pack = find_pack(scenario_id, packs_dir or DEFAULT_PACKS_DIR)
+        except Exception as exc:  # noqa: BLE001
+            raise CheckpointError(f"无法加载检查点对应的故障包: {exc}") from exc
+    if pack.scenario_id != scenario_id:
+        raise CheckpointError("传入的故障包与检查点场景不一致")
+    saved_version = payload.get("pack_version")
+    if saved_version and saved_version != pack.pack_version:
+        raise CheckpointError(
+            f"故障包版本不一致: 检查点 {saved_version}，当前 {pack.pack_version}"
+        )
+    config_data = payload.get("config")
+    if not isinstance(config_data, dict):
+        raise CheckpointError("检查点缺少 config")
+    defaults = LoopConfig().to_dict()
+    defaults.update(
+        {key: value for key, value in config_data.items() if key in defaults}
+    )
+    try:
+        config = LoopConfig(**defaults)
+    except TypeError as exc:
+        raise CheckpointError(f"检查点 config 无效: {exc}") from exc
+    resume_state = {
+        "steps": payload.get("steps") or [],
+        "model_responses": payload.get("model_responses") or [],
+        "model_events": payload.get("model_events") or [],
+        "elapsed_before_s": float(payload.get("elapsed_ms") or 0.0) / 1000.0,
+    }
+    return run_agent(
+        pack,
+        model,
+        config,
+        task_id=payload.get("task_id"),
+        clock=clock,
+        executor=executor,
+        checkpoint_path=path,
+        _resume_state=resume_state,
     )

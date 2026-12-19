@@ -16,7 +16,7 @@ REPORT_KEYS = {
 PHENOMENON_KEYS = {"description", "evidence_ids"}
 CAUSE_KEYS = {"statement", "confidence", "supporting_evidence", "opposing_evidence"}
 CONFIDENCES = {"high", "medium", "low"}
-VERDICTS = {"confirmed", "inconclusive"}
+VERDICTS = {"confirmed", "inconclusive", "no_fault"}
 
 
 class ModelOutputError(ValueError):
@@ -190,6 +190,9 @@ def validate_report(report: Any, known_evidence_ids: set[str]) -> list[str]:
             errors.append("inconclusive 报告不能包含高置信度原因")
         if not missing_info:
             errors.append("inconclusive 报告必须在 missing_information 中列出缺失信息")
+    elif verdict == "no_fault":
+        if causes:
+            errors.append("no_fault 报告不应包含原因断言")
 
     return errors
 
@@ -224,9 +227,11 @@ def _format_ids(ids: list[str]) -> str:
 
 def render_report_text(report: dict[str, Any]) -> str:
     """把报告渲染为稳定的中文文本，证据编号以 [ID] 标出。"""
-    verdict_label = (
-        "可以确认根因" if report.get("verdict") == "confirmed" else "暂时无法确认根因"
-    )
+    verdict_label = {
+        "confirmed": "可以确认根因",
+        "inconclusive": "暂时无法确认根因",
+        "no_fault": "未发现故障（现有证据正常）",
+    }.get(report.get("verdict"), "暂时无法确认根因")
     lines = [f"结论：{verdict_label}", f"摘要：{report.get('summary', '')}"]
 
     phenomenon = report.get("phenomenon", {})

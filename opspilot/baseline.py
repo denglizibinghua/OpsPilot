@@ -6,7 +6,7 @@ import copy
 import time
 from typing import Any, Callable
 
-from .loop import RunResult, make_task_id
+from .loop import RunResult, build_usage, make_task_id
 from .models import FaultPack
 from .report import build_fallback_report, validate_report
 from .tools import ToolExecutor
@@ -273,4 +273,6 @@ def run_baseline(
         tool_calls=len(steps),
         evidence_ids=list(known_ids.keys()),
         elapsed_ms=elapsed_ms,
+        model_events=[],
+        usage=build_usage(len(steps), [], []),
     )

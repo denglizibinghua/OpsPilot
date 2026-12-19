@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .baseline import run_baseline
+from .direct import DirectConfig, run_direct
 from .loop import LoopConfig, run_agent
 from .mock_model import ScriptedMockModel
 from .packs import DEFAULT_PACKS_DIR, find_pack
@@ -92,18 +93,42 @@ def replay_trace(
 
     if model_name == "fixed-baseline":
         rerun = run_baseline(pack, task_id=task_id)
+    elif model_name == "direct-material-v1" or (
+        isinstance(trace.get("config"), dict)
+        and trace["config"].get("method") == "direct"
+    ):
+        config_data = trace.get("config")
+        if not isinstance(config_data, dict):
+            raise ReplayError("直接材料回放记录缺少 config")
+        try:
+            direct_config = DirectConfig(
+                material_max_chars=config_data.get("material_max_chars", 12000),
+                max_records=config_data.get("max_records", 40),
+                max_log_chars=config_data.get("max_log_chars", 400),
+            )
+        except TypeError as exc:
+            raise ReplayError(f"直接材料回放的 config 无效: {exc}") from exc
+        responses = trace.get("model_responses")
+        if not isinstance(responses, list) or not responses:
+            raise ReplayError("直接材料回放记录缺少 model_responses")
+        model = ScriptedMockModel(responses, name=str(model_name or "direct-material-v1"))
+        rerun = run_direct(
+            pack,
+            config=direct_config,
+            model=model,
+            task_id=task_id,
+        )
     else:
         config_data = trace.get("config")
         if not isinstance(config_data, dict):
             raise ReplayError("回放记录缺少 config")
         try:
-            config = LoopConfig(
-                max_steps=config_data["max_steps"],
-                total_timeout_s=config_data["total_timeout_s"],
-                call_timeout_s=config_data["call_timeout_s"],
-                max_retries=config_data["max_retries"],
+            defaults = LoopConfig().to_dict()
+            defaults.update(
+                {key: value for key, value in config_data.items() if key in defaults}
             )
-        except (KeyError, TypeError) as exc:
+            config = LoopConfig(**defaults)
+        except TypeError as exc:
             raise ReplayError(f"回放记录的 config 无效: {exc}") from exc
         responses = trace.get("model_responses")
         if not isinstance(responses, list):

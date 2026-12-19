@@ -39,6 +39,10 @@ def test_load_answer_returns_independent_ground_truth():
             json.dumps({"scenario_id": "X", "expected_verdict": "inconclusive"}),
             "required_missing_topics",
         ),
+        (
+            json.dumps({"scenario_id": "X", "expected_verdict": "no_fault"}),
+            "no_fault_keyword_groups",
+        ),
     ],
 )
 def test_load_answer_rejects_bad_answers(tmp_path, content, expected):
@@ -70,10 +74,12 @@ def test_evaluation_record_fields_and_hit(pack_a, answer_a):
     assert evaluation["keyword_groups_matched"] is True
     assert evaluation["stop_reason"] == "final_answer"
     assert len(evaluation["tool_sequence"]) == result.tool_calls
-    assert evaluation["usage"] == {
-        "tool_calls": result.tool_calls,
-        "model_calls": len(result.model_responses),
-    }
+    usage = evaluation["usage"]
+    assert usage["tool_calls"] == result.tool_calls
+    assert usage["model_calls"] == len(result.model_responses)
+    assert usage["prompt_chars"] > 0
+    assert usage["completion_chars"] > 0
+    assert usage["estimated_tokens"] > 0
 
 
 def test_evaluation_rejects_wrong_or_unsupported_confirmed_report(pack_a, answer_a):
@@ -136,3 +142,36 @@ def test_evaluation_requires_honest_abandonment_for_b(pack_b, answer_b):
     evaluation = evaluate_run(bad_citation, answer_b)
     assert evaluation["citation_valid"] is False
     assert evaluation["correct_abandonment"] is False
+
+
+def test_normal_control_evaluation(pack_factory):
+    from opspilot.direct import run_direct
+    from opspilot.packs import find_pack
+
+    pack = find_pack("H")
+    answer = load_answer("H")
+    assert answer["expected_verdict"] == "no_fault"
+    result = run_direct(pack, clock=lambda: 0.0)
+    evaluation = evaluate_run(result, answer)
+    assert evaluation["verdict"] == "no_fault"
+    assert evaluation["normal_control_passed"] is True
+    assert evaluation["root_cause_hit"] is None
+    assert evaluation["correct_abandonment"] is None
+    assert evaluation["citation_valid"] is True
+
+    data = result.to_dict()
+    wrong = copy.deepcopy(data)
+    wrong["report"]["verdict"] = "inconclusive"
+    wrong["report"]["missing_information"] = ["证据不足"]
+    wrong["report"]["causes"] = []
+    assert evaluate_run(wrong, answer)["normal_control_passed"] is False
+
+    missing_keywords = copy.deepcopy(data)
+    missing_keywords["report"]["summary"] = "服务一切正常。"
+    missing_keywords["report"]["phenomenon"]["description"] = "状态快照正常。"
+    assert evaluate_run(missing_keywords, answer)["normal_control_passed"] is False
+
+    missing_evidence = copy.deepcopy(data)
+    missing_evidence["report"]["phenomenon"]["evidence_ids"] = ["H-st-gw-1505"]
+    missing_evidence["report"]["causes"] = []
+    assert evaluate_run(missing_evidence, answer)["normal_control_passed"] is False

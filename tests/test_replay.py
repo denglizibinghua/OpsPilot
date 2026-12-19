@@ -5,6 +5,7 @@ import json
 import pytest
 
 from opspilot.baseline import run_baseline
+from opspilot.direct import run_direct
 from opspilot.loop import LoopConfig, run_agent
 from opspilot.mock_model import RuleBasedMockModel, ScriptedMockModel
 from opspilot.replay import ReplayError, replay_trace
@@ -43,6 +44,20 @@ def test_baseline_trace_replays_consistently(pack_b, tmp_path):
     assert replay.ok is True
     assert replay.mismatches == []
     assert replay.replayed["report"] == result.report
+
+
+@pytest.mark.parametrize("scenario_id", ["A", "B", "H"])
+def test_direct_material_trace_replays_consistently(scenario_id, tmp_path):
+    from opspilot.packs import find_pack
+
+    pack = find_pack(scenario_id)
+    result = run_direct(pack, clock=lambda: 0.0)
+    path = _write(tmp_path, f"direct-{scenario_id}.json", result.to_dict())
+    replay = replay_trace(path)
+    assert replay.ok is True
+    assert replay.mismatches == []
+    assert replay.replayed["report"] == result.report
+    assert replay.replayed["stop_reason"] == result.stop_reason
 
 
 def test_replay_detects_tampered_report_and_steps(pack_a, tmp_path):
